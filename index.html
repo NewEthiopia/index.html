@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
+  <title>Adare General Hospital | SBFR Checklist</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.30.0/tabler-icons.min.css">
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --primary: #0a5c7e; --primary-dark: #084a66; --primary-light: #e8f4f8;
+      --success: #2e7d64; --success-light: #e6f4ef; --danger: #c62828;
+      --gray-50: #f8fafc; --gray-200: #e2e8f0; --gray-600: #475569; --gray-800: #1e293b;
+      --radius-md: 12px; --radius-lg: 16px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: var(--gray-50); }
+    .app-container { max-width: 600px; margin: 0 auto; background: var(--gray-50); min-height: 100vh; }
+    .card { background: white; border-radius: var(--radius-lg); padding: 1.25rem; border: 1px solid var(--gray-200); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-md); font-weight: 500; cursor: pointer; border: none; background: white; border: 1px solid var(--gray-200); }
+    .btn-primary { background: var(--primary); color: white; border: none; }
+    .btn-success { background: var(--success); color: white; border: none; }
+    .btn-excel { background: #1d6f42; color: white; border: none; }
+    input, textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--gray-200); border-radius: var(--radius-md); font-size: 14px; }
+    input:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .progress-bar { height: 6px; background: var(--gray-200); border-radius: 10px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--success); transition: width 0.3s ease; }
+    .toast-message { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1e293b; color: white; padding: 8px 16px; border-radius: 40px; font-size: 12px; z-index: 1000; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+    @media print { .no-print { display: none !important; } }
+  </style>
+</head>
+<body>
+<div id="root" class="app-container"></div>
+
+<script>
+  // ============================================================
+  // ADARE GENERAL HOSPITAL - 13 UNITS SBFR CHECKLIST
+  // ============================================================
+  const UNITS = [
+    { id: "gyni", name: "GYNI Ward", n: 1, icon: "ti-gender-female", fields: [
+      { k: "staffAvailability", l: "Staff Availability", verification: "Triangulate with schedule", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "nursingRounds", l: "Nursing rounds conducted", t: "yn" },
+      { k: "stockOut", l: "Medications/supplies stock-out", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "ob", name: "OB Emergency", n: 2, icon: "ti-ambulance", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "emergencyPrep", l: "Emergency preparedness", t: "yn" },
+      { k: "ambulanceReadiness", l: "Ambulance readiness", t: "yn" },
+      { k: "stockOut", l: "Medication stock-out", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "aeopd", name: "AEOPD", n: 3, icon: "ti-lungs", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "emergencyTriage", l: "Emergency triage within 5 minutes", t: "yn" },
+      { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "nursingRounds", l: "Nursing rounds conducted", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "imaging", name: "Imaging (Radiology)", n: 4, icon: "ti-radioactive", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "equipmentFunctional", l: "Equipment functionality", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "pharmacy", name: "Emergency Pharmacy", n: 5, icon: "ti-pill", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "stockOut", l: "Medication stock-out", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "medward", name: "Medical Ward", n: 6, icon: "ti-building-hospital", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "nursingRounds", l: "Nursing rounds conducted", t: "yn" },
+      { k: "stockOut", l: "Equipment/medication stock-out", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "nicu", name: "NICU", n: 7, icon: "ti-baby-carriage", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "equipmentFunctional", l: "Equipment functionality", t: "yn" },
+      { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "surgward", name: "Surgical Ward", n: 8, icon: "ti-stethoscope", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "instrumentsAvailable", l: "Surgical instruments available", t: "yn" },
+      { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "or", name: "OR (Operating Room)", n: 9, icon: "ti-scalpel", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "orPreparedness", l: "Operating room preparedness", t: "yn" },
+      { k: "equipmentFunctional", l: "Equipment functionality", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "emerglab", name: "Emergency Laboratory", n: 10, icon: "ti-flask", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "criticalSupplies", l: "Critical supplies availability", t: "yn" },
+      { k: "bloodStock", l: "Blood stock adequacy", t: "sel", opts: ["Adequate", "Inadequate"] },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "inpatlab", name: "Inpatient Laboratory", n: 11, icon: "ti-microscope", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" },
+      { k: "labEfficient", l: "Lab tests conducted efficiently", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "guards", name: "Guards/Security", n: 12, icon: "ti-shield-check", fields: [
+      { k: "totalGuards", l: "Total guards on duty", t: "num" },
+      { k: "postsCovered", l: "Presence at designated posts", t: "yn" },
+      { k: "securityOfficer", l: "Security officer present", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] },
+    { id: "liaison", name: "Liaison Office", n: 13, icon: "ti-clipboard-list", fields: [
+      { k: "staffAvailability", l: "Staff Availability", t: "yn" },
+      { k: "staffCount", l: "Total staff on duty", t: "num" },
+      { k: "ambulanceReadiness", l: "Ambulance ready", t: "yn" },
+      { k: "freeBedReport", l: "Free bed report accurate", t: "yn" },
+      { k: "notes", l: "Additional notes", t: "area" }
+    ] }
+  ];
+
+  // Smart Input Normalizers
+  const normalizeYesNo = (input) => {
+    if (!input) return '';
+    const str = String(input).trim().toLowerCase();
+    if (/^(y|yes|yeah|true|1|✓|ok|good|met|available)$/.test(str)) return 'Yes';
+    if (/^(n|no|nope|false|0|✗|missing|unmet|unavailable)$/.test(str)) return 'No';
+    return input;
+  };
+
+  const normalizeNumber = (input) => {
+    if (!input) return '';
+    const match = String(input).match(/\d+/);
+    return match ? parseInt(match[0], 10) : '';
+  };
+
+  const normalizeSelect = (input, options) => {
+    if (!input) return '';
+    const str = String(input).trim().toLowerCase();
+    const match = options.find(opt => opt.toLowerCase().startsWith(str.slice(0, 3)));
+    return match || input;
+  };
+
+  let photoStore = {};
+  let state = {
+    screen: "login",
+    evaluator: "",
+    evalDate: new Date().toISOString().split("T")[0],
+    activeUnit: 0,
+    data: Object.fromEntries(UNITS.map(u => [u.id, {}])),
+    past: []
+  };
+
+  const showToast = (msg) => {
+    const toast = document.createElement('div');
+    toast.className = 'toast-message';
+    toast.innerText = msg;
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2000);
+  };
+
+  const saveToLocalStorage = () => {
+    localStorage.setItem("sbfr_data", JSON.stringify({
+      evaluator: state.evaluator, evalDate: state.evalDate,
+      data: state.data, past: state.past, photos: photoStore
+    }));
+  };
+
+  const loadFromLocalStorage = () => {
+    const saved = localStorage.getItem("sbfr_data");
+    if (saved) {
+      try {
+        const p = JSON.parse(saved);
+        state.evaluator = p.evaluator || "";
+        state.evalDate = p.evalDate || new Date().toISOString().split("T")[0];
+        state.data = p.data || Object.fromEntries(UNITS.map(u => [u.id, {}]));
+        state.past = p.past || [];
+        photoStore = p.photos || {};
+      } catch(e) {}
+    }
+  };
+
+  const setState = (patch) => {
+    Object.assign(state, typeof patch === "function" ? patch(state) : patch);
+    render();
+    saveToLocalStorage();
+  };
+
+  const updField = (uid, k, v) => {
+    if (!state.data[uid]) state.data[uid] = {};
+    state.data[uid][k] = v;
+    saveToLocalStorage();
+  };
+
+  const markComplete = (uid) => {
+    if (!state.data[uid]) state.data[uid] = {};
+    state.data[uid].completed = true;
+    saveToLocalStorage();
+    showToast(`✅ ${UNITS.find(u => u.id === uid)?.name} completed!`);
+    if (state.activeUnit < UNITS.length - 1) {
+      setState({ activeUnit: state.activeUnit + 1 });
+    } else {
+      setState({ screen: 'summary' });
+    }
+  };
+
+  const getCompleted = () => Object.values(state.data).filter(d => d?.completed).length;
+  const getPct = () => Math.round((getCompleted() / UNITS.length) * 100);
+
+  const exportToExcel = () => {
+    try {
+      const wb = XLSX.utils.book_new();
+      const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", state.evaluator], ["Date:", state.evalDate], []];
+      data.push(["Unit", "Status", "Key Findings"]);
+      UNITS.forEach(u => {
+        const d = state.data[u.id] || {};
+        let findings = Object.entries(d).filter(([k]) => k !== 'completed' && k !== 'photos').map(([k, v]) => `${k}: ${v}`).join(", ");
+        data.push([u.name, d.completed ? "Completed" : "Pending", findings.substring(0, 200)]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, "SBFR Report");
+      XLSX.writeFile(wb, `SBFR_${state.evaluator}_${state.evalDate}.xlsx`);
+      showToast("✅ Excel downloaded!");
+    } catch(e) { showToast("❌ Error"); }
+  };
+
+  const renderField = (f, uid) => {
+    const val = state.data[uid]?.[f.k] || '';
+    if (f.t === "yn") {
+      const ynVal = normalizeYesNo(val);
+      return `<div style="margin-bottom: 16px;">
+        <label>${f.l}</label>
+        <div style="display: flex; gap: 12px; margin-top: 8px;">
+          <button onclick="updField('${uid}','${f.k}','Yes')" style="flex:1; ${ynVal === 'Yes' ? 'background:#2e7d64;color:white' : ''}" class="btn">✓ Yes</button>
+          <button onclick="updField('${uid}','${f.k}','No')" style="flex:1; ${ynVal === 'No' ? 'background:#c62828;color:white' : ''}" class="btn">✗ No</button>
+        </div>
+        <input type="text" placeholder="Type: yes or no" value="${val}" oninput="updField('${uid}','${f.k}',normalizeYesNo(this.value))" style="margin-top: 8px;">
+      </div>`;
+    }
+    if (f.t === "sel") {
+      const selVal = normalizeSelect(val, f.opts || []);
+      return `<div style="margin-bottom: 16px;">
+        <label>${f.l}</label>
+        <div style="display: flex; gap: 12px; margin-top: 8px;">
+          ${(f.opts || []).map(opt => `<button onclick="updField('${uid}','${f.k}','${opt}')" style="flex:1; ${selVal === opt ? 'background:#0a5c7e;color:white' : ''}" class="btn">${opt}</button>`).join('')}
+        </div>
+        <input type="text" placeholder="Type: adequate or inadequate" value="${val}" oninput="updField('${uid}','${f.k}',normalizeSelect(this.value, ${JSON.stringify(f.opts || [])}))" style="margin-top: 8px;">
+      </div>`;
+    }
+    if (f.t === "area") {
+      return `<div style="margin-bottom: 16px;"><label>${f.l}</label><textarea rows="2" placeholder="Enter details..." oninput="updField('${uid}','${f.k}',this.value)" style="margin-top: 8px;">${val}</textarea></div>`;
+    }
+    if (f.t === "num") {
+      return `<div style="margin-bottom: 16px;"><label>${f.l}</label><input type="text" placeholder="Enter number" value="${val}" oninput="updField('${uid}','${f.k}',normalizeNumber(this.value))" style="margin-top: 8px;"></div>`;
+    }
+    return `<div style="margin-bottom: 16px;"><label>${f.l}</label><input type="text" placeholder="Enter information..." value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top: 8px;"></div>`;
+  };
+
+  const LoginScreen = () => `
+    <div style="padding: 2rem 1.5rem; min-height: 100vh; display: flex; flex-direction: column; justify-content: center;">
+      <div style="text-align: center; margin-bottom: 2rem;">
+        <div style="width: 70px; height: 70px; background: var(--primary); border-radius: 35px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
+          <i class="ti ti-building-hospital" style="font-size: 35px; color: white;"></i>
+        </div>
+        <h1 style="font-size: 24px; color: var(--primary);">Adare General Hospital</h1>
+        <p>Weekend SBFR Task Force Checklist</p>
+        <p style="font-size: 11px; color: #2e7d64; margin-top: 6px;">🏥 13 Hospital Units • 📸 Photo Evidence • 📊 Excel Export</p>
+      </div>
+      <div class="card">
+        <label>Evaluator Name *</label>
+        <input type="text" id="evalInput" placeholder="Full name" value="${state.evaluator}" style="margin-bottom: 16px;">
+        <label>Evaluation Date</label>
+        <input type="date" value="${state.evalDate}" onchange="setState({evalDate: this.value})" style="margin-bottom: 24px;">
+        <button class="btn btn-primary" style="width: 100%; padding: 14px;" onclick="if(state.evaluator.trim()) setState({screen: 'dashboard'})">Start Evaluation →</button>
+      </div>
+    </div>
+  `;
+
+  const DashboardScreen = () => `
+    <div style="padding: 1.5rem;">
+      <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+        <div><h2 style="font-size: 22px;">Welcome, ${state.evaluator}</h2><p>${state.evalDate}</p></div>
+        <button class="btn btn-outline" onclick="setState({screen: 'login'})">Logout</button>
+      </div>
+      <div class="card" style="text-align: center; margin-bottom: 16px;">
+        <div style="font-size: 48px; font-weight: 700; color: #2e7d64;">${getCompleted()}/${UNITS.length}</div>
+        <div>Units Completed</div>
+        <div class="progress-bar" style="margin: 12px 0;"><div class="progress-fill" style="width: ${getPct()}%;"></div></div>
+      </div>
+      <button class="btn btn-primary" style="width: 100%; margin-bottom: 10px; padding: 14px;" onclick="setState({screen: 'form', activeUnit: 0})">Start New Evaluation</button>
+      <button class="btn btn-excel" style="width: 100%; margin-bottom: 20px; padding: 14px;" onclick="exportToExcel()">📊 Export to Excel</button>
+    </div>
+  `;
+
+  const FormScreen = () => {
+    const unit = UNITS[state.activeUnit];
+    const fieldsHtml = unit.fields.map(f => renderField(f, unit.id)).join('');
+    return `
+      <div style="height: 100vh; display: flex; flex-direction: column;">
+        <div style="background: var(--primary); color: white; padding: 12px 16px; display: flex; align-items: center; gap: 12px;">
+          <button onclick="setState({screen: 'dashboard'})" style="background: none; border: none; color: white; font-size: 20px;">←</button>
+          <div style="flex:1;"><div style="font-size: 12px;">${getCompleted()} of ${UNITS.length} units</div><div class="progress-bar"><div class="progress-fill" style="width: ${getPct()}%; background: white;"></div></div></div>
+          <button onclick="setState({screen: 'summary'})" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 12px; border-radius: 8px;">Summary</button>
+        </div>
+        <div style="display: flex; overflow-x: auto; background: white; border-bottom: 1px solid #e2e8f0; padding: 8px 12px; gap: 4px;">
+          ${UNITS.map((u, i) => `<button onclick="setState({activeUnit: ${i}})" style="padding: 8px 12px; border-radius: 40px; font-size: 11px; background: ${state.activeUnit === i ? '#0a5c7e' : 'transparent'}; color: ${state.activeUnit === i ? 'white' : '#475569'}; white-space: nowrap;">${u.n}. ${u.name.substring(0, 10)}</button>`).join('')}
+        </div>
+        <div style="flex:1; overflow-y: auto; padding: 16px;">
+          <div class="card">
+            <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+              <i class="ti ${unit.icon}" style="font-size: 28px; color: var(--primary);"></i>
+              <div><div style="font-size: 12px;">Unit ${unit.n} of ${UNITS.length}</div><h3>${unit.name}</h3></div>
+            </div>
+            ${fieldsHtml}
+            <div style="display: flex; gap: 12px; margin-top: 24px;">
+              <button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit > 0) setState({activeUnit: state.activeUnit - 1})" ${state.activeUnit === 0 ? 'disabled' : ''}>← Previous</button>
+              <button class="btn btn-success" style="flex:1;" onclick="markComplete('${unit.id}')">✓ Complete & Next →</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const SummaryScreen = () => `
+    <div style="padding: 1.5rem;">
+      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;">
+        <button class="btn btn-outline" onclick="setState({screen: 'form'})">← Back</button>
+        <h2>13 Units Summary</h2>
+      </div>
+      <div class="card" style="text-align: center; margin-bottom: 20px;">
+        <div style="font-size: 56px; font-weight: 700; color: #2e7d64;">${getCompleted()}/${UNITS.length}</div>
+        <div class="progress-bar" style="margin: 12px 0;"><div class="progress-fill" style="width: ${getPct()}%;"></div></div>
+        <div>${getPct()}% Complete</div>
+      </div>
+      ${UNITS.map((u, i) => `<div onclick="setState({screen: 'form', activeUnit: ${i}})" style="display: flex; justify-content: space-between; padding: 12px; background: white; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 6px; cursor: pointer;">
+        <div>Unit ${u.n}: ${u.name}</div>
+        <span style="background: ${state.data[u.id]?.completed ? '#e6f4ef' : '#f1f5f9'}; padding: 2px 10px; border-radius: 20px;">${state.data[u.id]?.completed ? '✓' : 'Pending'}</span>
+      </div>`).join('')}
+      <div style="display: flex; gap: 12px; margin-top: 20px;">
+        <button class="btn btn-excel" style="flex:1;" onclick="exportToExcel()">Export Excel</button>
+        <button class="btn btn-success" style="flex:1;" onclick="setState({past: [{id: Date.now(), date: state.evalDate, evaluator: state.evaluator, completed: getCompleted()}, ...state.past], screen: 'dashboard'})">Save & Submit</button>
+      </div>
+    </div>
+  `;
+
+  const render = () => {
+    const root = document.getElementById("root");
+    if (!root) return;
+    if (state.screen === "login") root.innerHTML = LoginScreen();
+    else if (state.screen === "dashboard") root.innerHTML = DashboardScreen();
+    else if (state.screen === "form") root.innerHTML = FormScreen();
+    else if (state.screen === "summary") root.innerHTML = SummaryScreen();
+    setTimeout(() => {
+      const inp = document.getElementById('evalInput');
+      if (inp) inp.oninput = (e) => { state.evaluator = e.target.value; saveToLocalStorage(); };
+    }, 0);
+  };
+
+  window.setState = setState;
+  window.updField = updField;
+  window.markComplete = markComplete;
+  window.exportToExcel = exportToExcel;
+  window.normalizeYesNo = normalizeYesNo;
+  window.normalizeNumber = normalizeNumber;
+  window.normalizeSelect = normalizeSelect;
+
+  loadFromLocalStorage();
+  render();
+</script>
+</body>
+</html>
