@@ -26,9 +26,10 @@
     .btn-success { background: var(--success); color: white; border: none; }
     .btn-excel { background: #1d6f42; color: white; border: none; }
     .btn-pdf { background: #dc2626; color: white; border: none; }
-    .btn-latex { background: #2d6a4f; color: white; border: none; }
-    .btn-danger { background: var(--danger); color: white; border: none; }
     .btn-outline { background: transparent; border: 1px solid var(--gray-300); }
+    .btn-yes { background: var(--success); color: white; border: none; flex: 1; padding: 12px; font-size: 16px; font-weight: 600; }
+    .btn-no { background: var(--danger); color: white; border: none; flex: 1; padding: 12px; font-size: 16px; font-weight: 600; }
+    .btn-yes:active, .btn-no:active { transform: scale(0.97); }
     input, textarea, select { width: 100%; padding: 12px 14px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-size: 14px; background: white; }
     input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10,92,126,0.1); }
     label { font-size: 13px; font-weight: 500; color: var(--gray-700); margin-bottom: 6px; display: block; }
@@ -37,9 +38,13 @@
     .ai-insight { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
     .metric-card { background: white; border-radius: var(--radius-md); padding: 12px; text-align: center; border: 1px solid var(--gray-200); }
     .toast-message { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--gray-800); color: white; padding: 8px 16px; border-radius: 40px; font-size: 12px; z-index: 1000; animation: slideIn 0.3s ease; }
-    .admin-badge { background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 2px 8px; border-radius: 20px; font-size: 10px; }
     .report-item { background: white; border-radius: var(--radius-md); padding: 12px; margin-bottom: 8px; border-left: 4px solid var(--primary); cursor: pointer; transition: all 0.2s; }
     .report-item:hover { transform: translateX(4px); box-shadow: var(--shadow-md); }
+    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
+    .filter-bar input { flex: 1; min-width: 120px; }
+    .search-box { position: relative; margin-bottom: 15px; }
+    .search-box input { padding-left: 40px; }
+    .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gray-600); }
     @keyframes slideIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
     @media print { .no-print { display: none !important; } body { background: white; } .card { box-shadow: none; border: 1px solid #ddd; } }
   </style>
@@ -54,8 +59,8 @@
   const UNITS = [
     { id: "gyni", name: "GYNI Ward", n: 1, icon: "ti-gender-female", fields: [
       { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff on duty", t: "num" },
-      { k: "dressCode", l: "Dress code compliance", t: "yn" }, { k: "physicianRounds", l: "Physician rounds", t: "yn" },
-      { k: "nursingRounds", l: "Nursing rounds", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
+      { k: "dressCode", l: "Dress code compliance", t: "yn" }, { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
+      { k: "nursingRounds", l: "Nursing rounds conducted", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
       { k: "notes", l: "Notes", t: "area" }
     ] },
     { id: "ob", name: "OB Emergency", n: 2, icon: "ti-ambulance", fields: [
@@ -123,9 +128,9 @@
   ];
 
   // ============================================================
-  // AI REPORT GENERATOR with LaTeX support
+  // AI REPORT GENERATOR
   // ============================================================
-  const generateAIInsights = (data) => {
+  const generateAIReport = (data, evaluator, date) => {
     const allStaff = []; const allDress = []; const stockOuts = []; const equipmentIssues = [];
     let completedUnits = 0;
     UNITS.forEach(unit => {
@@ -142,122 +147,56 @@
     const dressRate = allDress.length ? Math.round((allDress.filter(v=>v).length / allDress.length) * 100) : 0;
     const completionRate = Math.round((completedUnits / UNITS.length) * 100);
     let riskLevel = staffRate < 70 || dressRate < 70 || stockOuts.length > 2 ? 'High' : (staffRate < 85 || dressRate < 85 ? 'Medium' : 'Low');
-    let riskColor = riskLevel === 'High' ? '#c62828' : (riskLevel === 'Medium' ? '#ed6c02' : '#2e7d64');
+    let narrative = `Evaluation by ${evaluator} on ${date}. ${completedUnits}/${UNITS.length} units completed (${completionRate}%). Staff compliance: ${staffRate}%, Dress code: ${dressRate}%. `;
     const recommendations = [];
-    if (staffRate < 80) recommendations.push(`Staff availability at ${staffRate}% - below target. Review shift allocations.`);
-    if (dressRate < 80) recommendations.push(`Dress code compliance at ${dressRate}% - conduct refresher training.`);
-    if (stockOuts.length) recommendations.push(`Stock-out in ${stockOuts.length} unit(s): ${stockOuts.slice(0,3).join(', ')}.`);
-    if (equipmentIssues.length) recommendations.push(`Equipment issues in ${equipmentIssues.length} unit(s). Schedule maintenance.`);
-    if (recommendations.length === 0) recommendations.push("All metrics excellent! Continue maintaining high standards.");
-    recommendations.push(`Overall completion: ${completionRate}% (${completedUnits}/${UNITS.length} units).`);
-    return { staffRate, dressRate, completionRate, riskLevel, riskColor, stockOuts, recommendations };
+    if (staffRate < 80) recommendations.push(`Increase staff availability to ${80}% (current: ${staffRate}%)`);
+    if (dressRate < 80) recommendations.push(`Conduct dress code training for all clinical staff`);
+    if (stockOuts.length) recommendations.push(`Review supply chain for ${stockOuts.length} unit(s) with stock-outs`);
+    if (recommendations.length === 0) recommendations.push(`Maintain current high standards`);
+    return { staffRate, dressRate, completionRate, riskLevel, stockOuts, recommendations, narrative };
   };
 
-  // Generate LaTeX formatted report
-  const generateLaTeXReport = (evaluation) => {
-    const insights = generateAIInsights(evaluation.data);
-    const now = new Date();
-    return `\\documentclass[12pt]{article}
-\\usepackage[utf8]{inputenc}
-\\usepackage{geometry}
-\\geometry{a4paper, margin=1in}
-\\usepackage{graphicx}
-\\usepackage{longtable}
-\\usepackage{booktabs}
-\\usepackage{xcolor}
-\\usepackage{titlesec}
-\\titleformat{\\section}{\\large\\bfseries}{\\thesection}{1em}{}
-\\usepackage{hyperref}
-\\hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
-\\begin{document}
-\\begin{center}
-{\\LARGE \\textbf{ADARE GENERAL HOSPITAL}} \\\\
-{\\Large \\textbf{Weekend SBFR Task Force Evaluation Report}} \\\\[0.5cm]
-{\\large Generated: ${now.toLocaleString()}} \\\\
-{\\large Evaluator: ${evaluation.evaluator}} \\\\
-{\\large Evaluation Date: ${evaluation.date}}
-\\end{center}
-\\vspace{0.5cm}
-\\section*{Executive Summary}
-\\begin{itemize}
-  \\item \\textbf{Overall Completion:} ${insights.completionRate}\\% (${Object.values(evaluation.data).filter(d=>d?.completed).length}/${UNITS.length} units)
-  \\item \\textbf{Staff Availability Compliance:} ${insights.staffRate}\\%
-  \\item \\textbf{Dress Code Compliance:} ${insights.dressRate}\\%
-  \\item \\textbf{Risk Level:} \\textcolor{${insights.riskLevel === 'High' ? 'red' : (insights.riskLevel === 'Medium' ? 'orange' : 'green')}}{${insights.riskLevel}}
-\\end{itemize}
-\\section*{AI-Generated Recommendations}
-\\begin{itemize}
-${insights.recommendations.map(r => `  \\item ${r}`).join('\n')}
-\\end{itemize}
-\\section*{Units Evaluation Details}
-\\begin{longtable}{|p{3cm}|p{2cm}|p{2cm}|p{2cm}|p{3cm}|}
-\\hline
-\\textbf{Unit Name} & \\textbf{Staff Avail} & \\textbf{Dress Code} & \\textbf{Stock Out} & \\textbf{Status} \\\\
-\\hline
-${UNITS.map(u => { const d = evaluation.data[u.id] || {}; return `${u.name} & ${d.staffAvailability || '-'} & ${d.dressCode || '-'} & ${d.stockOut || '-'} & ${d.completed ? '\\textcolor{green}{✓ Completed}' : '\\textcolor{orange}{Pending'} \\\\ \\hline`; }).join('\n')}
-\\end{longtable}
-\\section*{Notes and Observations}
-${UNITS.map(u => { const d = evaluation.data[u.id] || {}; if (d.notes) return `\\textbf{${u.name}:} ${d.notes}\\\\`; return ''; }).join('\n')}
-\\vspace{1cm}
-\\begin{center}
-\\rule{10cm}{0.4pt}
-\\textit{This report was automatically generated by Adare General Hospital SBFR AI System.}
-\\end{center}
-\\end{document}`;
-  };
-
-  // Export LaTeX as PDF using html2pdf with styled content
-  const exportLaTeXasPDF = (evaluation) => {
-    const insights = generateAIInsights(evaluation.data);
+  const exportBeautifulPDF = (data, evaluator, date) => {
+    const report = generateAIReport(data, evaluator, date);
     const element = document.createElement('div');
     element.style.padding = '40px';
-    element.style.fontFamily = 'Times New Roman, serif';
+    element.style.fontFamily = "'Times New Roman', Georgia, serif";
     element.style.maxWidth = '800px';
     element.style.margin = '0 auto';
+    element.style.backgroundColor = 'white';
     element.innerHTML = `
-      <div style="text-align: center; margin-bottom: 30px;">
+      <div style="text-align: center; border-bottom: 2px solid #0a5c7e; padding-bottom: 20px; margin-bottom: 20px;">
         <h1 style="color: #0a5c7e;">ADARE GENERAL HOSPITAL</h1>
-        <h2>Weekend SBFR Task Force Evaluation Report</h2>
-        <p>Generated: ${new Date().toLocaleString()}</p>
-        <p><strong>Evaluator:</strong> ${evaluation.evaluator}</p>
-        <p><strong>Evaluation Date:</strong> ${evaluation.date}</p>
+        <h2>Weekend SBFR Task Force Report</h2>
+        <p><strong>Evaluator:</strong> ${evaluator} | <strong>Date:</strong> ${date}</p>
       </div>
-      <div style="background: #f0f0f0; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-        <h3>📊 Executive Summary</h3>
-        <ul>
-          <li><strong>Overall Completion:</strong> ${insights.completionRate}% (${Object.values(evaluation.data).filter(d=>d?.completed).length}/${UNITS.length} units)</li>
-          <li><strong>Staff Availability Compliance:</strong> ${insights.staffRate}%</li>
-          <li><strong>Dress Code Compliance:</strong> ${insights.dressRate}%</li>
-          <li><strong>Risk Level:</strong> <span style="color: ${insights.riskLevel === 'High' ? 'red' : (insights.riskLevel === 'Medium' ? 'orange' : 'green')}">${insights.riskLevel}</span></li>
-        </ul>
+      <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
+        <h3>🤖 AI Executive Summary</h3>
+        <p>${report.narrative}</p>
+        <p><strong>Risk Level:</strong> ${report.riskLevel}</p>
       </div>
-      <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 15px; border-radius: 8px; margin-bottom: 20px;">
-        <h3>🤖 AI-Generated Recommendations</h3>
-        <ul>${insights.recommendations.map(r => `<li>${r}</li>`).join('')}</ul>
+      <div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 15px; margin-bottom: 20px;">
+        <div style="background: #e8f4f8; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.completionRate}%</div><div>Completion</div></div>
+        <div style="background: #e6f4ef; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.staffRate}%</div><div>Staff Availability</div></div>
+        <div style="background: #e0f2fe; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.dressRate}%</div><div>Dress Code</div></div>
       </div>
-      <h3>🏥 Units Evaluation Details</h3>
-      <table style="width: 100%; border-collapse: collapse; margin-bottom: 20px;">
-        <thead><tr style="background: #0a5c7e; color: white;"><th style="padding: 8px; text-align: left;">Unit</th><th style="padding: 8px;">Staff</th><th style="padding: 8px;">Dress</th><th style="padding: 8px;">Stock</th><th style="padding: 8px;">Status</th></tr></thead>
-        <tbody>${UNITS.map(u => { const d = evaluation.data[u.id] || {}; return `<tr style="border-bottom: 1px solid #ddd;"><td style="padding: 8px;">${u.name}</td><td style="padding: 8px; text-align: center;">${d.staffAvailability || '-'}</td><td style="padding: 8px; text-align: center;">${d.dressCode || '-'}</td><td style="padding: 8px; text-align: center;">${d.stockOut || '-'}</td><td style="padding: 8px; text-align: center;">${d.completed ? '✓' : '○'}</td></tr>`; }).join('')}</tbody>
-      </table>
-      <div style="margin-top: 30px; text-align: center; font-size: 10px; color: #666;">
-        Generated by Adare General Hospital SBFR AI System • LaTeX Format Ready
-      </div>
+      <h3>📋 Units Summary</h3>
+      <table style="width:100%; border-collapse: collapse;">${UNITS.map(u => { const d = data[u.id] || {}; return `<tr style="border-bottom:1px solid #ddd;"><td style="padding:8px;">${u.name}</td><td style="padding:8px;">${d.staffAvailability || '-'}</td><td style="padding:8px;">${d.dressCode || '-'}</td><td style="padding:8px;">${d.completed ? '✓' : '○'}</td></tr>`; }).join('')}</table>
+      <div style="margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 12px;"><h3>🎯 Recommendations</h3><ul>${report.recommendations.map(r => `<li>${r}</li>`).join('')}</ul></div>
+      <div style="text-align: center; margin-top: 20px; font-size: 10px; color: #666;">Generated by Adare General Hospital SBFR AI System</div>
     `;
-    const opt = { margin: [0.5, 0.5, 0.5, 0.5], filename: `SBFR_Report_${evaluation.evaluator}_${evaluation.date}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } };
-    html2pdf().set(opt).from(element).save();
-    showToast("📄 LaTeX-style PDF generated!");
+    html2pdf().set({ margin: [0.5,0.5,0.5,0.5], filename: `SBFR_Report_${evaluator}_${date}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } }).from(element).save();
+    showToast("PDF Report generated!");
   };
 
   // ============================================================
   // USER MANAGEMENT SYSTEM
   // ============================================================
   let users = [
-    { id: 1, username: "admin", password: "admin123", role: "admin", name: "System Administrator", createdAt: new Date().toISOString() },
-    { id: 2, username: "evaluator1", password: "eval123", role: "evaluator", name: "John Evaluator", createdAt: new Date().toISOString() }
+    { id: 1, username: "admin", password: "admin123", role: "admin", name: "System Administrator" },
+    { id: 2, username: "evaluator1", password: "eval123", role: "evaluator", name: "John Evaluator" }
   ];
   let currentUser = null;
-  let photoStore = {};
   let evaluations = [];
 
   const loadUsers = () => { const saved = localStorage.getItem("sbfr_users"); if(saved) { try { users = JSON.parse(saved); } catch(e) {} } };
@@ -276,46 +215,52 @@ ${UNITS.map(u => { const d = evaluation.data[u.id] || {}; if (d.notes) return `\
     showReport: false,
     adminView: "dashboard",
     editUser: null,
-    reportFilter: { fromDate: "", toDate: "" },
-    selectedEvaluation: null,
-    newUser: { username: "", password: "", name: "", role: "evaluator" }
+    // Report filter states
+    filterFromDate: "",
+    filterToDate: "",
+    searchQuery: ""
   };
 
   const showToast = (msg) => { const toast = document.createElement('div'); toast.className = 'toast-message'; toast.innerText = msg; document.body.appendChild(toast); setTimeout(() => toast.remove(), 2000); };
-  const saveToLocalStorage = () => { localStorage.setItem("sbfr_data", JSON.stringify({ evaluator: state.evaluator, evalDate: state.evalDate, data: state.data, past: state.past, photos: photoStore, evaluations })); };
-  const loadFromLocalStorage = () => { const saved = localStorage.getItem("sbfr_data"); if(saved) { try { const p = JSON.parse(saved); state.evaluator = p.evaluator || ""; state.evalDate = p.evalDate || new Date().toISOString().split("T")[0]; state.data = p.data || Object.fromEntries(UNITS.map(u => [u.id, {}])); state.past = p.past || []; photoStore = p.photos || {}; evaluations = p.evaluations || []; } catch(e) {} } };
+  const saveToLocalStorage = () => { localStorage.setItem("sbfr_data", JSON.stringify({ evaluator: state.evaluator, evalDate: state.evalDate, data: state.data, past: state.past, evaluations })); };
+  const loadFromLocalStorage = () => { const saved = localStorage.getItem("sbfr_data"); if(saved) { try { const p = JSON.parse(saved); state.evaluator = p.evaluator || ""; state.evalDate = p.evalDate || new Date().toISOString().split("T")[0]; state.data = p.data || Object.fromEntries(UNITS.map(u => [u.id, {}])); state.past = p.past || []; evaluations = p.evaluations || []; } catch(e) {} } };
   loadUsers(); loadFromLocalStorage(); saveUsers();
 
   const setState = (patch) => { Object.assign(state, typeof patch === "function" ? patch(state) : patch); render(); saveToLocalStorage(); };
+  
+  const setYesNo = (uid, k, value) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid][k] = value; saveToLocalStorage(); renderFormOnly(); };
   const updField = (uid, k, v) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid][k] = v; saveToLocalStorage(); };
   const markComplete = (uid) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid].completed = true; saveToLocalStorage(); showToast(`✅ ${UNITS.find(u => u.id === uid)?.name} completed!`); if (state.activeUnit < UNITS.length - 1) setState({ activeUnit: state.activeUnit + 1 }); else setState({ screen: 'summary' }); };
   const getCompleted = () => Object.values(state.data).filter(d => d?.completed).length;
   const getPct = () => Math.round((getCompleted() / UNITS.length) * 100);
 
-  // Save evaluation to history
   const saveEvaluation = () => {
     const newEval = { id: Date.now(), date: state.evalDate, evaluator: state.evaluator, data: JSON.parse(JSON.stringify(state.data)), completed: getCompleted(), timestamp: new Date().toISOString() };
     evaluations.unshift(newEval);
-    setState({ past: [newEval, ...state.past], screen: 'dashboard' });
-    showToast("Evaluation saved!");
+    setState({ past: [newEval, ...state.past] });
+    showToast("Evaluation saved! Go to Reports to view.");
   };
 
-  // ============================================================
-  // EXPORT FUNCTIONS
-  // ============================================================
+  const deleteEvaluation = (id) => { evaluations = evaluations.filter(e => e.id !== id); saveToLocalStorage(); showToast("Report deleted"); setState({}); render(); };
+
+  // Filtered reports based on date range and search
+  const getFilteredReports = () => {
+    let filtered = [...evaluations];
+    if (state.filterFromDate) filtered = filtered.filter(e => e.date >= state.filterFromDate);
+    if (state.filterToDate) filtered = filtered.filter(e => e.date <= state.filterToDate);
+    if (state.searchQuery) filtered = filtered.filter(e => e.evaluator.toLowerCase().includes(state.searchQuery.toLowerCase()));
+    return filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+  };
+
   const exportToExcel = () => {
     try {
       const wb = XLSX.utils.book_new();
-      const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", state.evaluator], ["Date:", state.evalDate], ["Generated:", new Date().toLocaleString()], []];
-      const insights = generateAIInsights(state.data);
-      data.push(["AI INSIGHTS"], [`Staff: ${insights.staffRate}%`, `Dress: ${insights.dressRate}%`, `Risk: ${insights.riskLevel}`, ""]);
-      data.push(["UNITS", "Status", "Staff", "Dress", "Stock", "Notes"]);
-      UNITS.forEach(u => { const d = state.data[u.id] || {}; data.push([u.name, d.completed ? "✓" : "Pending", d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", (d.notes || "").substring(0, 50)]); });
-      const ws = XLSX.utils.aoa_to_sheet(data);
-      XLSX.utils.book_append_sheet(wb, ws, "SBFR Report");
+      const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", state.evaluator], ["Date:", state.evalDate], []];
+      data.push(["UNIT", "STAFF", "DRESS", "STOCK", "COMPLETED", "NOTES"]);
+      UNITS.forEach(u => { const d = state.data[u.id] || {}; data.push([u.name, d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", d.completed ? "Yes" : "No", (d.notes || "").substring(0, 50)]); });
       XLSX.writeFile(wb, `Adare_SBFR_${state.evaluator}_${state.evalDate}.xlsx`);
-      showToast("✅ Excel exported!");
-    } catch(e) { showToast("❌ Export error"); }
+      showToast("Excel exported!");
+    } catch(e) { showToast("Export error"); }
   };
 
   // ============================================================
@@ -327,39 +272,199 @@ ${UNITS.map(u => { const d = evaluation.data[u.id] || {}; if (d.notes) return `\
     showToast("Invalid username or password"); return false;
   };
   const logout = () => { currentUser = null; setState({ screen: "login", evaluator: "", data: Object.fromEntries(UNITS.map(u => [u.id, {}])), activeUnit: 0 }); };
-  const createUser = (userData) => { const newId = Math.max(...users.map(u => u.id), 0) + 1; const newUser = { ...userData, id: newId, createdAt: new Date().toISOString() }; users.push(newUser); saveUsers(); showToast(`User ${userData.username} created`); setState({ adminView: "users" }); };
+  const createUser = (userData) => { const newId = Math.max(...users.map(u => u.id), 0) + 1; users.push({ ...userData, id: newId }); saveUsers(); showToast(`User created`); setState({ adminView: "users" }); };
   const deleteUser = (userId) => { if (userId === currentUser?.id) { showToast("Cannot delete yourself"); return; } users = users.filter(u => u.id !== userId); saveUsers(); showToast("User deleted"); setState({ adminView: "users" }); };
   const updateUser = (userId, updates) => { const index = users.findIndex(u => u.id === userId); if (index !== -1) { users[index] = { ...users[index], ...updates }; saveUsers(); showToast("User updated"); setState({ adminView: "users", editUser: null }); } };
-
-  // Filter reports by date range
-  const getFilteredReports = () => {
-    let filtered = evaluations;
-    if (state.reportFilter.fromDate) filtered = filtered.filter(e => e.date >= state.reportFilter.fromDate);
-    if (state.reportFilter.toDate) filtered = filtered.filter(e => e.date <= state.reportFilter.toDate);
-    return filtered;
-  };
 
   // ============================================================
   // RENDER FUNCTIONS
   // ============================================================
-  const normalizeYesNo = (input) => { if (!input) return ''; const str = String(input).trim().toLowerCase(); if (/^(y|yes|yeah|true|1|✓|ok|good|met|available)$/.test(str)) return 'Yes'; if (/^(n|no|nope|false|0|✗|missing|unmet)$/.test(str)) return 'No'; return input; };
   const normalizeNumber = (input) => { if (!input) return ''; const match = String(input).match(/\d+/); return match ? parseInt(match[0], 10) : ''; };
   const normalizeSelect = (input, options) => { if (!input) return ''; const str = String(input).trim().toLowerCase(); const match = options.find(opt => opt.toLowerCase().startsWith(str.slice(0, 3))); return match || input; };
 
   const renderField = (f, uid) => {
     const val = state.data[uid]?.[f.k] || '';
     if (f.t === "yn") {
-      const ynVal = normalizeYesNo(val);
-      return `<div style="margin-bottom: 16px;"><label>${f.l}</label><div style="display: flex; gap: 12px; margin-top: 8px;"><button onclick="updField('${uid}','${f.k}','Yes')" style="flex:1; ${ynVal === 'Yes' ? 'background:#2e7d64;color:white' : ''}" class="btn">✓ Yes</button><button onclick="updField('${uid}','${f.k}','No')" style="flex:1; ${ynVal === 'No' ? 'background:#c62828;color:white' : ''}" class="btn">✗ No</button></div><input type="text" placeholder="Type: yes or no" value="${val}" oninput="updField('${uid}','${f.k}',normalizeYesNo(this.value))" style="margin-top: 8px;"></div>`;
+      return `<div style="margin-bottom: 20px;"><label style="font-weight:600;">${f.l}</label><div style="display:flex; gap:12px; margin-top:8px;"><button class="btn-yes" onclick="setYesNo('${uid}','${f.k}','Yes')" style="background:${val==='Yes'?'#2e7d64':'#e2e8f0'}; color:${val==='Yes'?'white':'#475569'};">✓ Yes</button><button class="btn-no" onclick="setYesNo('${uid}','${f.k}','No')" style="background:${val==='No'?'#c62828':'#e2e8f0'}; color:${val==='No'?'white':'#475569'};">✗ No</button></div><input type="text" placeholder="Or type: yes/no" value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;"></div>`;
     }
     if (f.t === "sel") {
       const selVal = normalizeSelect(val, f.opts || []);
-      return `<div style="margin-bottom: 16px;"><label>${f.l}</label><div style="display: flex; gap: 12px; margin-top: 8px;">${(f.opts || []).map(opt => `<button onclick="updField('${uid}','${f.k}','${opt}')" style="flex:1; ${selVal === opt ? 'background:#0a5c7e;color:white' : ''}" class="btn">${opt}</button>`).join('')}</div><input type="text" placeholder="Type: adequate or inadequate" value="${val}" oninput="updField('${uid}','${f.k}',normalizeSelect(this.value, ${JSON.stringify(f.opts || [])}))" style="margin-top: 8px;"></div>`;
+      return `<div style="margin-bottom:16px;"><label>${f.l}</label><div style="display:flex; gap:12px; margin-top:8px;">${(f.opts || []).map(opt => `<button onclick="updField('${uid}','${f.k}','${opt}')" style="flex:1; ${selVal === opt ? 'background:#0a5c7e;color:white' : ''}" class="btn">${opt}</button>`).join('')}</div><input type="text" placeholder="Type: adequate or inadequate" value="${val}" oninput="updField('${uid}','${f.k}',normalizeSelect(this.value, ${JSON.stringify(f.opts || [])}))" style="margin-top:8px;"></div>`;
     }
-    if (f.t === "area") return `<div style="margin-bottom: 16px;"><label>${f.l}</label><textarea rows="2" placeholder="Enter details..." oninput="updField('${uid}','${f.k}',this.value)" style="margin-top: 8px;">${val}</textarea></div>`;
-    if (f.t === "num") return `<div style="margin-bottom: 16px;"><label>${f.l}</label><input type="text" placeholder="Enter number" value="${val}" oninput="updField('${uid}','${f.k}',normalizeNumber(this.value))" style="margin-top: 8px;"></div>`;
-    return `<div style="margin-bottom: 16px;"><label>${f.l}</label><input type="text" placeholder="Enter information..." value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top: 8px;"></div>`;
+    if (f.t === "area") return `<div style="margin-bottom:16px;"><label>${f.l}</label><textarea rows="2" placeholder="Enter details..." oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;">${val}</textarea></div>`;
+    if (f.t === "num") return `<div style="margin-bottom:16px;"><label>${f.l}</label><input type="text" placeholder="Enter number" value="${val}" oninput="updField('${uid}','${f.k}',normalizeNumber(this.value))" style="margin-top:8px;"></div>`;
+    return `<div style="margin-bottom:16px;"><label>${f.l}</label><input type="text" placeholder="Enter information..." value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;"></div>`;
   };
+
+  const renderFormOnly = () => {
+    if (state.screen === 'form') {
+      const container = document.getElementById('form-container');
+      if (container) {
+        const scrollTop = container.scrollTop;
+        const unit = UNITS[state.activeUnit];
+        container.innerHTML = `<div class="card">${unit.fields.map(f => renderField(f, unit.id)).join('')}<div style="display:flex; gap:12px; margin-top:24px;"><button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit>0) setState({activeUnit:state.activeUnit-1})" ${state.activeUnit===0?'disabled':''}>← Previous</button><button class="btn btn-success" style="flex:1;" onclick="markComplete('${unit.id}')">✓ Complete & Next →</button></div></div>`;
+        container.scrollTop = scrollTop;
+      }
+    }
+  };
+
+  // ============================================================
+  // SAVED REPORTS VIEW - WITH DATE FILTER AND SEARCH
+  // ============================================================
+  const SavedReportsView = () => {
+    const filteredReports = getFilteredReports();
+    return `
+      <div style="padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+          <button class="btn btn-outline" onclick="setState({adminView:'dashboard', screen:'admin'})">← Back to Dashboard</button>
+          <h2 style="font-size: 18px;">📋 Saved Reports</h2>
+          <div style="width: 40px;"></div>
+        </div>
+        
+        <!-- Filter Section -->
+        <div class="card" style="margin-bottom: 20px;">
+          <h3 style="margin-bottom: 12px; font-size: 14px;">🔍 Filter Reports</h3>
+          <div class="filter-bar">
+            <div style="flex:1;">
+              <label style="font-size: 11px;">From Date</label>
+              <input type="date" id="filterFromDate" value="${state.filterFromDate}" onchange="setState({filterFromDate: this.value}); render();">
+            </div>
+            <div style="flex:1;">
+              <label style="font-size: 11px;">To Date</label>
+              <input type="date" id="filterToDate" value="${state.filterToDate}" onchange="setState({filterToDate: this.value}); render();">
+            </div>
+          </div>
+          <div class="search-box" style="margin-top: 12px;">
+            <i class="ti ti-search"></i>
+            <input type="text" id="searchReports" placeholder="Search by evaluator name..." value="${state.searchQuery}" oninput="setState({searchQuery: this.value}); render();">
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 12px;">
+            <button class="btn btn-outline" style="flex:1; font-size:12px;" onclick="setState({filterFromDate:'', filterToDate:'', searchQuery:''}); render();">Clear Filters</button>
+            <button class="btn btn-excel" style="flex:1; font-size:12px;" onclick="exportFilteredReportsToExcel()"><i class="ti ti-file-spreadsheet"></i> Export Filtered</button>
+          </div>
+        </div>
+        
+        <!-- Results Count -->
+        <div style="margin-bottom: 12px; font-size: 13px; color: var(--gray-600);">
+          <i class="ti ti-file-text"></i> ${filteredReports.length} report(s) found
+        </div>
+        
+        <!-- Reports List -->
+        ${filteredReports.length === 0 ? 
+          `<div class="card" style="text-align: center; padding: 40px;">
+            <i class="ti ti-file-unknown" style="font-size: 48px; color: var(--gray-400);"></i>
+            <p style="margin-top: 12px;">No reports found for the selected filters</p>
+            <button class="btn btn-primary" style="margin-top: 12px;" onclick="setState({filterFromDate:'', filterToDate:'', searchQuery:''}); render();">Clear Filters</button>
+          </div>` : 
+          filteredReports.map(e => {
+            const reportData = generateAIReport(e.data, e.evaluator, e.date);
+            return `
+              <div class="report-item" onclick="viewReportDetails(${e.id})">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
+                  <div style="flex:1;">
+                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                      <strong style="font-size: 15px;">👤 ${e.evaluator}</strong>
+                      <span style="background: ${reportData.riskLevel === 'High' ? '#ffebee' : (reportData.riskLevel === 'Medium' ? '#fff4e5' : '#e6f4ef')}; color: ${reportData.riskLevel === 'High' ? '#c62828' : (reportData.riskLevel === 'Medium' ? '#ed6c02' : '#2e7d64')}; padding: 2px 10px; border-radius: 20px; font-size: 10px; font-weight: 600;">${reportData.riskLevel} Risk</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--gray-600); margin-top: 4px;">
+                      <i class="ti ti-calendar"></i> ${e.date} &nbsp;|&nbsp;
+                      <i class="ti ti-checklist"></i> ${e.completed}/${UNITS.length} units (${reportData.completionRate}%) &nbsp;|&nbsp;
+                      <i class="ti ti-chart-bar"></i> Staff: ${reportData.staffRate}% | Dress: ${reportData.dressRate}%
+                    </div>
+                    <div style="font-size: 11px; color: var(--gray-500); margin-top: 6px;">
+                      ${reportData.recommendations[0]?.substring(0, 80)}...
+                    </div>
+                  </div>
+                  <div style="display: flex; gap: 6px;">
+                    <button class="btn btn-excel" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); exportSingleReportToExcel(${e.id})"><i class="ti ti-file-spreadsheet"></i></button>
+                    <button class="btn btn-pdf" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); exportSingleReportToPDF(${e.id})"><i class="ti ti-file-pdf"></i></button>
+                    <button class="btn btn-danger" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); deleteEvaluation(${e.id}); render();"><i class="ti ti-trash"></i></button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('')
+        }
+      </div>
+    `;
+  };
+
+  // View report details modal-style
+  const viewReportDetails = (id) => {
+    const report = evaluations.find(e => e.id === id);
+    if (!report) return;
+    setState({ selectedReport: report, adminView: 'reportDetail' });
+    render();
+  };
+
+  const ReportDetailView = () => {
+    const report = state.selectedReport;
+    if (!report) return SavedReportsView();
+    const ai = generateAIReport(report.data, report.evaluator, report.date);
+    return `
+      <div style="padding: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
+          <button class="btn btn-outline" onclick="setState({adminView:'reports', selectedReport:null})">← Back to Reports</button>
+          <h2>Report Details</h2>
+          <div style="display: flex; gap: 6px;">
+            <button class="btn btn-excel" onclick="exportSingleReportToExcel(${report.id})">Excel</button>
+            <button class="btn btn-pdf" onclick="exportSingleReportToPDF(${report.id})">PDF</button>
+          </div>
+        </div>
+        <div class="ai-insight">
+          <h3>🤖 AI Analysis</h3>
+          <p>${ai.narrative}</p>
+          <p><strong>Risk Level:</strong> <span style="color:${ai.riskLevel==='High'?'#ff6b6b':(ai.riskLevel==='Medium'?'#ffb347':'#a8e6cf')}">${ai.riskLevel}</span></p>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px;">
+          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.completionRate}%</div><div>Complete</div></div>
+          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.staffRate}%</div><div>Staff</div></div>
+          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.dressRate}%</div><div>Dress</div></div>
+        </div>
+        <div class="card">
+          <h3>📊 Units Status</h3>
+          ${UNITS.map(u => { const d = report.data[u.id] || {}; return `<div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;"><span>${u.name}</span><span style="color:${d.completed?'green':'orange'};">${d.completed?'✓ Completed':'Pending'}</span></div>`; }).join('')}
+        </div>
+        <div class="card" style="margin-top: 15px;">
+          <h3>🎯 Recommendations</h3>
+          <ul style="margin-left: 20px;">${ai.recommendations.map(r => `<li style="margin: 8px 0;">${r}</li>`).join('')}</ul>
+        </div>
+      </div>
+    `;
+  };
+
+  // Export functions for single report
+  window.exportSingleReportToExcel = (id) => {
+    const report = evaluations.find(e => e.id === id);
+    if (!report) return;
+    const wb = XLSX.utils.book_new();
+    const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", report.evaluator], ["Date:", report.date], []];
+    data.push(["UNIT", "STAFF", "DRESS", "STOCK", "COMPLETED", "NOTES"]);
+    UNITS.forEach(u => { const d = report.data[u.id] || {}; data.push([u.name, d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", d.completed ? "Yes" : "No", (d.notes || "").substring(0, 50)]); });
+    XLSX.writeFile(wb, `SBFR_Report_${report.evaluator}_${report.date}.xlsx`);
+    showToast("Excel exported!");
+  };
+  window.exportSingleReportToPDF = (id) => {
+    const report = evaluations.find(e => e.id === id);
+    if (!report) return;
+    exportBeautifulPDF(report.data, report.evaluator, report.date);
+  };
+  window.exportFilteredReportsToExcel = () => {
+    const filtered = getFilteredReports();
+    if (filtered.length === 0) { showToast("No reports to export"); return; }
+    const wb = XLSX.utils.book_new();
+    const data = [["ADARE GENERAL HOSPITAL - FILTERED REPORTS"], ["Generated:", new Date().toLocaleString()], []];
+    data.push(["Date", "Evaluator", "Completed Units", "Staff Rate", "Dress Rate", "Risk Level"]);
+    filtered.forEach(e => {
+      const ai = generateAIReport(e.data, e.evaluator, e.date);
+      data.push([e.date, e.evaluator, `${e.completed}/${UNITS.length}`, `${ai.staffRate}%`, `${ai.dressRate}%`, ai.riskLevel]);
+    });
+    XLSX.writeFile(wb, `SBFR_Filtered_Reports.xlsx`);
+    showToast(`${filtered.length} reports exported!`);
+  };
+  window.deleteEvaluation = deleteEvaluation;
+  window.viewReportDetails = viewReportDetails;
+  window.exportBeautifulPDF = exportBeautifulPDF;
 
   // ============================================================
   // SCREENS
@@ -371,154 +476,66 @@ ${UNITS.map(u => { const d = evaluation.data[u.id] || {}; if (d.notes) return `\
           <i class="ti ti-building-hospital" style="font-size: 45px; color: white;"></i>
         </div>
         <h1 style="font-size: 26px; color: var(--primary);">Adare General Hospital</h1>
-        <p style="color: var(--gray-600);">Weekend SBFR Task Force System</p>
-        <p style="font-size: 11px; color: var(--success); margin-top: 6px;">🏥 AI-Powered • LaTeX Reports • Date Filter</p>
+        <p>Weekend SBFR Task Force System</p>
+        <p style="font-size: 11px; color: var(--success);">🏥 Saved Reports • Date Filter • Search</p>
       </div>
       <div class="card">
         <label>Username</label>
-        <input type="text" id="loginUsername" placeholder="Enter username" style="margin-bottom: 16px;">
+        <input type="text" id="loginUsername" style="margin-bottom: 16px;">
         <label>Password</label>
-        <input type="password" id="loginPassword" placeholder="Enter password" style="margin-bottom: 24px;" onkeypress="if(event.key==='Enter') login(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value)">
-        <button class="btn btn-primary" style="width: 100%; padding: 14px;" onclick="login(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value)">Login →</button>
-        <p style="text-align: center; font-size: 11px; margin-top: 16px; color: var(--gray-600);">Demo: admin/admin123 | evaluator1/eval123</p>
+        <input type="password" id="loginPassword" style="margin-bottom: 24px;" onkeypress="if(event.key==='Enter') login(this.value,document.getElementById('loginUsername').value)">
+        <button class="btn btn-primary" style="width:100%; padding:14px;" onclick="login(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value)">Login →</button>
+        <p style="text-align:center; font-size:11px; margin-top:16px;">Demo: admin/admin123 | evaluator1/eval123</p>
       </div>
     </div>
   `;
 
-  const ReportsViewScreen = () => {
-    const filtered = getFilteredReports();
-    return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
-          <button class="btn btn-outline" onclick="setState({adminView:'dashboard', screen:'admin'})">← Back</button>
-          <h2>Saved Reports</h2>
-          <button class="btn btn-outline" onclick="setState({reportFilter:{fromDate:'',toDate:''}});render()">Clear</button>
-        </div>
-        <div class="card" style="margin-bottom: 20px;">
-          <h3 style="margin-bottom: 12px;">Filter by Date Range</h3>
-          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <div style="flex:1;"><label>From Date</label><input type="date" id="fromDateFilter" value="${state.reportFilter.fromDate}" onchange="setState({reportFilter:{...state.reportFilter, fromDate:this.value}});render()"></div>
-            <div style="flex:1;"><label>To Date</label><input type="date" id="toDateFilter" value="${state.reportFilter.toDate}" onchange="setState({reportFilter:{...state.reportFilter, toDate:this.value}});render()"></div>
-          </div>
-        </div>
-        <div style="margin-bottom: 12px;"><strong>${filtered.length} reports found</strong></div>
-        ${filtered.length === 0 ? '<div class="card" style="text-align:center; padding:40px;">No reports found for selected date range</div>' : filtered.map(e => `
-          <div class="report-item" onclick="setState({selectedEvaluation: ${JSON.stringify(e).replace(/"/g, '&quot;')}, adminView:'viewReport'});render()">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-              <div><i class="ti ti-file-text" style="color: var(--primary);"></i> <strong>${e.evaluator}</strong><br><span style="font-size: 12px;">${e.date} • ${e.completed}/${UNITS.length} units</span></div>
-              <div style="display: flex; gap: 8px;">
-                <button class="btn btn-excel" style="padding: 4px 10px; font-size: 11px;" onclick="event.stopPropagation();exportEvaluationToExcel(${e.id})">Excel</button>
-                <button class="btn btn-latex" style="padding: 4px 10px; font-size: 11px;" onclick="event.stopPropagation();exportEvaluationLaTeX(${e.id})">LaTeX PDF</button>
-              </div>
-            </div>
-          </div>
-        `).join('')}
-      </div>
-    `;
-  };
-
-  const ViewReportScreen = () => {
-    const e = state.selectedEvaluation;
-    if (!e) return '<div class="card">Report not found</div>';
-    const insights = generateAIInsights(e.data);
-    return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
-          <button class="btn btn-outline" onclick="setState({adminView:'reports', selectedEvaluation:null})">← Back</button>
-          <h2>Report Details</h2>
-          <div><button class="btn btn-excel" onclick="exportEvaluationToExcel(${e.id})">Excel</button><button class="btn btn-latex" style="margin-left: 8px;" onclick="exportEvaluationLaTeX(${e.id})">PDF</button></div>
-        </div>
-        <div class="ai-insight"><div style="display: flex; gap: 8px; margin-bottom: 8px;"><i class="ti ti-robot"></i><strong>AI Analysis</strong></div><p>Staff: ${insights.staffRate}% | Dress: ${insights.dressRate}% | Risk: ${insights.riskLevel}</p>${insights.recommendations.slice(0,3).map(r => `<p style="font-size:12px;">• ${r}</p>`).join('')}</div>
-        <div class="card"><h3>Evaluation Information</h3><p><strong>Evaluator:</strong> ${e.evaluator}</p><p><strong>Date:</strong> ${e.date}</p><p><strong>Completed:</strong> ${e.completed}/${UNITS.length} units (${Math.round(e.completed/UNITS.length*100)}%)</p></div>
-        <div class="card"><h3>Units Summary</h3>${UNITS.map(u => { const d = e.data[u.id] || {}; return `<div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;"><span>${u.name}</span><span style="color: ${d.completed ? 'green' : 'orange'};">${d.completed ? '✓ Completed' : 'Pending'}</span></div>`; }).join('')}</div>
-      </div>
-    `;
-  };
-
   const AdminScreen = () => {
-    const insights = generateAIInsights(state.data);
-    if (state.adminView === "dashboard") return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><div><h2>Admin Dashboard</h2><p>${currentUser?.name}</p></div><button class="btn btn-outline" onclick="logout()">Logout</button></div>
-        <div class="ai-insight"><div style="display: flex; gap: 8px; margin-bottom: 8px;"><i class="ti ti-robot"></i><strong>AI System Overview</strong></div><p>Staff Compliance: ${insights.staffRate}% | Dress Code: ${insights.dressRate}% | Risk: ${insights.riskLevel}</p></div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
-          <div class="metric-card"><i class="ti ti-users" style="font-size: 24px;"></i><div style="font-size: 28px; font-weight: 700;">${users.length}</div><div>Total Users</div></div>
-          <div class="metric-card"><i class="ti ti-archive" style="font-size: 24px;"></i><div style="font-size: 28px; font-weight: 700;">${evaluations.length}</div><div>Saved Reports</div></div>
+    if (state.adminView === "dashboard") {
+      return `
+        <div style="padding: 1.5rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><div><h2>Admin Dashboard</h2><p>${currentUser?.name}</p></div><button class="btn btn-outline" onclick="logout()">Logout</button></div>
+          <div class="ai-insight"><i class="ti ti-robot"></i> <strong>AI System</strong><p>Total Reports: ${evaluations.length} | Users: ${users.length}</p></div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
+            <button class="btn btn-primary" onclick="setState({adminView:'users'})"><i class="ti ti-users"></i> Manage Users</button>
+            <button class="btn btn-success" onclick="setState({screen:'dashboard'})"><i class="ti ti-clipboard"></i> New Evaluation</button>
+            <button class="btn btn-info" onclick="setState({adminView:'reports'})"><i class="ti ti-file-text"></i> Saved Reports</button>
+          </div>
+          <div class="card"><h3>Recent Reports</h3>${evaluations.slice(0,5).map(e => `<div style="padding:8px 0; border-bottom:1px solid #eee;">${e.date} - ${e.evaluator} - ${e.completed}/${UNITS.length}</div>`).join('')||'<p>No reports yet</p>'}</div>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
-          <button class="btn btn-primary" onclick="setState({adminView:'users'})"><i class="ti ti-users"></i> Manage Users</button>
-          <button class="btn btn-success" onclick="setState({screen:'dashboard', adminView:'dashboard'})"><i class="ti ti-clipboard"></i> Start Evaluation</button>
-          <button class="btn btn-info" onclick="setState({adminView:'reports'})"><i class="ti ti-file-text"></i> View Reports</button>
-          <button class="btn btn-excel" onclick="exportToExcel()"><i class="ti ti-file-spreadsheet"></i> Export Excel</button>
-        </div>
-        <div class="card"><h3 style="margin-bottom: 12px;">Recent Evaluations</h3>${state.past.slice(0,5).map(e => `<div style="padding: 8px 0; border-bottom: 1px solid var(--gray-200);">${new Date(e.date).toLocaleDateString()} - ${e.evaluator} - ${e.completed}/${UNITS.length} units</div>`).join('') || '<p>No evaluations yet</p>'}</div>
-      </div>
-    `;
+      `;
+    }
     if (state.adminView === "users") return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><button class="btn btn-outline" onclick="setState({adminView:'dashboard'})">← Back</button><h2>User Management</h2><button class="btn btn-primary" onclick="setState({adminView:'createUser'})">+ New User</button></div>
-        ${users.map(u => `<div class="card" style="margin-bottom: 10px;"><div style="display: flex; justify-content: space-between; align-items: center;"><div><strong>${u.name}</strong><br><span style="font-size: 12px;">@${u.username} • ${u.role}</span></div><div><button class="btn btn-outline" style="padding: 6px 12px; margin-right: 8px;" onclick="setState({editUser: ${JSON.stringify(u).replace(/"/g, '&quot;')}, adminView:'editUser'})">Edit</button><button class="btn btn-danger" style="padding: 6px 12px;" onclick="deleteUser(${u.id})">Delete</button></div></div></div>`).join('')}
-      </div>
+      <div style="padding:1.5rem;"><div style="display:flex; justify-content:space-between;"><button class="btn btn-outline" onclick="setState({adminView:'dashboard'})">← Back</button><h2>Users</h2><button class="btn btn-primary" onclick="setState({adminView:'createUser'})">+ New</button></div>
+      ${users.map(u => `<div class="card" style="margin:8px 0;"><div style="display:flex; justify-content:space-between;"><div><strong>${u.name}</strong><br>@${u.username} • ${u.role}</div><div><button class="btn btn-outline" onclick="setState({editUser:${JSON.stringify(u).replace(/"/g,'&quot;')}, adminView:'editUser'})">Edit</button><button class="btn btn-danger" onclick="deleteUser(${u.id})">Delete</button></div></div></div>`).join('')}</div>
     `;
     if (state.adminView === "createUser") return `
-      <div style="padding: 1.5rem;"><div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><h2>Create User</h2></div>
-      <div class="card"><label>Full Name</label><input type="text" id="newName" placeholder="Full name" style="margin-bottom: 12px;"><label>Username</label><input type="text" id="newUsername" placeholder="Username" style="margin-bottom: 12px;"><label>Password</label><input type="password" id="newPassword" placeholder="Password" style="margin-bottom: 12px;"><label>Role</label><select id="newRole"><option value="evaluator">Evaluator</option><option value="admin">Admin</option></select><button class="btn btn-primary" style="width: 100%; margin-top: 20px;" onclick="createUser({name: document.getElementById('newName').value, username: document.getElementById('newUsername').value, password: document.getElementById('newPassword').value, role: document.getElementById('newRole').value})">Create User</button></div></div>
+      <div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><div class="card" style="margin-top:12px;"><label>Name</label><input id="newName"><label>Username</label><input id="newUsername"><label>Password</label><input id="newPassword" type="password"><label>Role</label><select id="newRole"><option>evaluator</option><option>admin</option></select><button class="btn btn-primary" style="width:100%; margin-top:16px;" onclick="createUser({name:document.getElementById('newName').value, username:document.getElementById('newUsername').value, password:document.getElementById('newPassword').value, role:document.getElementById('newRole').value})">Create</button></div></div>
     `;
     if (state.adminView === "editUser") return `
-      <div style="padding: 1.5rem;"><div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><h2>Edit User</h2></div>
-      <div class="card"><label>Full Name</label><input type="text" id="editName" value="${state.editUser?.name || ''}" style="margin-bottom: 12px;"><label>Username</label><input type="text" id="editUsername" value="${state.editUser?.username || ''}" style="margin-bottom: 12px;"><label>Password (leave blank to keep)</label><input type="password" id="editPassword" placeholder="New password" style="margin-bottom: 12px;"><label>Role</label><select id="editRole"><option value="evaluator" ${state.editUser?.role === 'evaluator' ? 'selected' : ''}>Evaluator</option><option value="admin" ${state.editUser?.role === 'admin' ? 'selected' : ''}>Admin</option></select><button class="btn btn-primary" style="width: 100%; margin-top: 20px;" onclick="updateUser(${state.editUser?.id}, {name: document.getElementById('editName').value, username: document.getElementById('editUsername').value, password: document.getElementById('editPassword').value || '${state.editUser?.password}', role: document.getElementById('editRole').value})">Update User</button></div></div>
+      <div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><div class="card" style="margin-top:12px;"><label>Name</label><input id="editName" value="${state.editUser?.name||''}"><label>Username</label><input id="editUsername" value="${state.editUser?.username||''}"><label>Password (blank=keep)</label><input id="editPassword" type="password"><label>Role</label><select id="editRole"><option ${state.editUser?.role==='evaluator'?'selected':''}>evaluator</option><option ${state.editUser?.role==='admin'?'selected':''}>admin</option></select><button class="btn btn-primary" style="width:100%; margin-top:16px;" onclick="updateUser(${state.editUser?.id}, {name:document.getElementById('editName').value, username:document.getElementById('editUsername').value, password:document.getElementById('editPassword').value||'${state.editUser?.password}', role:document.getElementById('editRole').value})">Update</button></div></div>
     `;
-    if (state.adminView === "reports") return ReportsViewScreen();
-    if (state.adminView === "viewReport") return ViewReportScreen();
+    if (state.adminView === "reports") return SavedReportsView();
+    if (state.adminView === "reportDetail") return ReportDetailView();
     return '';
   };
 
   const DashboardScreen = () => `
-    <div style="padding: 1.5rem;">
-      <div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><div><h2>Welcome, ${state.evaluator}</h2><p>${state.evalDate}</p></div><div><button class="btn btn-outline" onclick="logout()">Logout</button></div></div>
-      <div class="card" style="text-align: center; margin-bottom: 16px;"><div style="font-size: 48px; font-weight: 700; color: #2e7d64;">${getCompleted()}/${UNITS.length}</div><div>Units Completed</div><div class="progress-bar" style="margin: 12px 0;"><div class="progress-fill" style="width: ${getPct()}%;"></div></div></div>
-      <button class="btn btn-primary" style="width: 100%; margin-bottom: 10px; padding: 14px;" onclick="setState({screen: 'form', activeUnit: 0})">Start New Evaluation</button>
-      <div style="display: flex; gap: 10px; margin-bottom: 10px;"><button class="btn btn-excel" style="flex:1;" onclick="exportToExcel()"><i class="ti ti-file-spreadsheet"></i> Excel</button><button class="btn btn-latex" style="flex:1;" onclick="exportLaTeXasPDF({evaluator:state.evaluator, date:state.evalDate, data:state.data})"><i class="ti ti-file-pdf"></i> LaTeX PDF</button></div>
-      <button class="btn btn-success" style="width: 100%; margin-bottom: 20px; padding: 12px;" onclick="saveEvaluation()"><i class="ti ti-save"></i> Save Evaluation</button>
-      ${state.past.length > 0 ? `<div class="card"><h3 style="margin-bottom: 12px;">Recent Evaluations</h3>${state.past.slice(0,3).map(e => `<div style="padding: 8px 0; border-bottom: 1px solid var(--gray-200);">${e.date} - ${e.completed}/${UNITS.length} units</div>`).join('')}</div>` : ''}
+    <div style="padding:1.5rem;"><div style="display:flex; justify-content:space-between;"><div><h2>Welcome, ${state.evaluator}</h2><p>${state.evalDate}</p></div><button class="btn btn-outline" onclick="logout()">Logout</button></div>
+    <div class="card" style="text-align:center; margin:16px 0;"><div style="font-size:48px; font-weight:700;">${getCompleted()}/${UNITS.length}</div><div class="progress-bar"><div class="progress-fill" style="width:${getPct()}%"></div></div></div>
+    <button class="btn btn-primary" style="width:100%; margin-bottom:10px;" onclick="setState({screen:'form', activeUnit:0})">Start Evaluation</button>
+    <div style="display:flex; gap:10px;"><button class="btn btn-excel" style="flex:1;" onclick="exportToExcel()">Excel</button><button class="btn btn-pdf" style="flex:1;" onclick="exportBeautifulPDF(state.data,state.evaluator,state.evalDate)">PDF</button></div>
+    <button class="btn btn-success" style="width:100%; margin:10px 0;" onclick="saveEvaluation()">Save Report</button>
+    ${currentUser?.role === 'admin' ? `<button class="btn btn-outline" style="width:100%;" onclick="setState({screen:'admin', adminView:'reports'})"><i class="ti ti-file-text"></i> View Saved Reports</button>` : ''}
     </div>
   `;
 
-  const FormScreen = () => {
-    const unit = UNITS[state.activeUnit];
-    return `<div style="height: 100vh; display: flex; flex-direction: column;"><div style="background: var(--primary); color: white; padding: 12px 16px; display: flex; align-items: center; gap: 12px;"><button onclick="setState({screen: 'dashboard'})" style="background: none; border: none; color: white; font-size: 20px;">←</button><div style="flex:1;"><div style="font-size: 12px;">${getCompleted()} of ${UNITS.length} units</div><div class="progress-bar"><div class="progress-fill" style="width: ${getPct()}%; background: white;"></div></div></div><button onclick="setState({screen: 'summary'})" style="background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 12px; border-radius: 8px;">Summary</button></div>
-    <div style="display: flex; overflow-x: auto; background: white; border-bottom: 1px solid #e2e8f0; padding: 8px 12px; gap: 4px;">${UNITS.map((u,i) => `<button onclick="setState({activeUnit: ${i}})" style="padding: 8px 12px; border-radius: 40px; font-size: 11px; background: ${state.activeUnit === i ? '#0a5c7e' : 'transparent'}; color: ${state.activeUnit === i ? 'white' : '#475569'}; white-space: nowrap;">${u.n}. ${u.name.substring(0,10)}</button>`).join('')}</div>
-    <div style="flex:1; overflow-y: auto; padding: 16px;"><div class="card"><div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;"><i class="ti ${unit.icon}" style="font-size: 28px; color: var(--primary);"></i><div><div style="font-size: 12px;">Unit ${unit.n} of ${UNITS.length}</div><h3>${unit.name}</h3></div></div>${unit.fields.map(f => renderField(f, unit.id)).join('')}<div style="display: flex; gap: 12px; margin-top: 24px;"><button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit > 0) setState({activeUnit: state.activeUnit - 1})" ${state.activeUnit === 0 ? 'disabled' : ''}>← Previous</button><button class="btn btn-success" style="flex:1;" onclick="markComplete('${unit.id}')">✓ Complete & Next →</button></div></div></div></div>`;
-  };
+  const FormScreen = () => `<div style="height:100vh; display:flex; flex-direction:column;"><div style="background:var(--primary); color:white; padding:12px;"><button onclick="setState({screen:'dashboard'})" style="background:none; border:none; color:white;">←</button> ${getCompleted()}/${UNITS.length} units</div><div style="display:flex; overflow-x:auto; background:white; padding:8px;">${UNITS.map((u,i)=>`<button onclick="setState({activeUnit:${i}})" style="padding:8px; border-radius:40px; background:${state.activeUnit===i?'#0a5c7e':'transparent'}; color:${state.activeUnit===i?'white':'#475569'};">${u.n}. ${u.name.substring(0,10)}</button>`).join('')}</div><div id="form-container" style="flex:1; overflow-y:auto; padding:16px;"><div class="card"><h3>${UNITS[state.activeUnit].name}</h3>${UNITS[state.activeUnit].fields.map(f=>renderField(f,UNITS[state.activeUnit].id)).join('')}<div style="display:flex; gap:12px; margin-top:16px;"><button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit>0) setState({activeUnit:state.activeUnit-1})" ${state.activeUnit===0?'disabled':''}>← Previous</button><button class="btn btn-success" style="flex:1;" onclick="markComplete('${UNITS[state.activeUnit].id}')">✓ Complete & Next →</button></div></div></div></div>`;
 
   const SummaryScreen = () => {
-    const insights = generateAIInsights(state.data);
-    return `<div style="padding: 1.5rem;"><div style="display: flex; align-items: center; gap: 12px; margin-bottom: 20px;"><button class="btn btn-outline" onclick="setState({screen: 'form'})">← Back</button><h2>13 Units Summary</h2></div>
-    <div class="ai-insight"><div style="display: flex; gap: 8px; margin-bottom: 8px;"><i class="ti ti-robot"></i><strong>AI Intelligence Report</strong></div><p>Staff Compliance: ${insights.staffRate}% | Dress Code: ${insights.dressRate}% | Risk Level: ${insights.riskLevel}</p><div style="margin-top: 10px; font-size: 12px;">${insights.recommendations.map(r => `• ${r}`).join('<br>')}</div></div>
-    <div class="card" style="text-align: center; margin-bottom: 20px;"><div style="font-size: 56px; font-weight: 700; color: #2e7d64;">${getCompleted()}/${UNITS.length}</div><div class="progress-bar" style="margin: 12px 0;"><div class="progress-fill" style="width: ${getPct()}%;"></div></div><div>${getPct()}% Complete</div></div>
-    ${UNITS.map((u,i) => `<div onclick="setState({screen: 'form', activeUnit: ${i}})" style="display: flex; justify-content: space-between; padding: 12px; background: white; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 6px; cursor: pointer;"><div>Unit ${u.n}: ${u.name}</div><span style="background: ${state.data[u.id]?.completed ? '#e6f4ef' : '#f1f5f9'}; padding: 2px 10px; border-radius: 20px;">${state.data[u.id]?.completed ? '✓' : 'Pending'}</span></div>`).join('')}
-    <div style="display: flex; gap: 12px; margin-top: 20px;"><button class="btn btn-excel" style="flex:1;" onclick="exportToExcel()"><i class="ti ti-file-spreadsheet"></i> Excel</button><button class="btn btn-latex" style="flex:1;" onclick="exportLaTeXasPDF({evaluator:state.evaluator, date:state.evalDate, data:state.data})"><i class="ti ti-file-pdf"></i> LaTeX PDF</button><button class="btn btn-success" style="flex:1;" onclick="saveEvaluation()">Save</button></div></div>`;
+    const report = generateAIReport(state.data, state.evaluator, state.evalDate);
+    return `<div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({screen:'form'})">← Back</button><div class="ai-insight" style="margin:16px 0;"><h3>AI Report</h3><p>${report.narrative}</p></div><div class="card" style="text-align:center;"><div style="font-size:48px;">${getCompleted()}/${UNITS.length}</div></div><div style="display:flex; gap:10px; margin-top:16px;"><button class="btn btn-excel" onclick="exportToExcel()">Excel</button><button class="btn btn-pdf" onclick="exportBeautifulPDF(state.data,state.evaluator,state.evalDate)">PDF</button><button class="btn btn-success" onclick="saveEvaluation()">Save</button></div></div>`;
   };
-
-  // Helper functions for exports
-  window.exportEvaluationToExcel = (id) => {
-    const evalData = evaluations.find(e => e.id === id);
-    if (!evalData) return;
-    const wb = XLSX.utils.book_new();
-    const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", evalData.evaluator], ["Date:", evalData.date], []];
-    data.push(["UNIT", "STAFF", "DRESS", "STOCK", "NOTES", "COMPLETED"]);
-    UNITS.forEach(u => { const d = evalData.data[u.id] || {}; data.push([u.name, d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", (d.notes || "").substring(0, 50), d.completed ? "Yes" : "No"]); });
-    XLSX.writeFile(wb, `SBFR_Report_${evalData.evaluator}_${evalData.date}.xlsx`);
-    showToast("Excel exported!");
-  };
-  window.exportEvaluationLaTeX = (id) => {
-    const evalData = evaluations.find(e => e.id === id);
-    if (!evalData) return;
-    exportLaTeXasPDF(evalData);
-  };
-  window.exportLaTeXasPDF = exportLaTeXasPDF;
-  window.saveEvaluation = saveEvaluation;
-  window.exportToExcel = exportToExcel;
 
   const render = () => {
     const root = document.getElementById("root");
@@ -526,13 +543,15 @@ ${UNITS.map(u => { const d = evaluation.data[u.id] || {}; if (d.notes) return `\
     if (state.screen === "login") root.innerHTML = LoginScreen();
     else if (state.screen === "admin") root.innerHTML = AdminScreen();
     else if (state.screen === "dashboard") root.innerHTML = DashboardScreen();
-    else if (state.screen === "form") root.innerHTML = FormScreen();
+    else if (state.screen === "form") { root.innerHTML = FormScreen(); setTimeout(() => renderFormOnly(), 50); }
     else if (state.screen === "summary") root.innerHTML = SummaryScreen();
   };
 
-  window.setState = setState; window.updField = updField; window.markComplete = markComplete;
+  window.setState = setState; window.setYesNo = setYesNo; window.updField = updField; window.markComplete = markComplete;
   window.login = login; window.logout = logout; window.createUser = createUser; window.deleteUser = deleteUser; window.updateUser = updateUser;
-  window.normalizeYesNo = normalizeYesNo; window.normalizeNumber = normalizeNumber; window.normalizeSelect = normalizeSelect;
+  window.exportToExcel = exportToExcel; window.saveEvaluation = saveEvaluation; window.exportBeautifulPDF = exportBeautifulPDF;
+  window.normalizeNumber = normalizeNumber; window.normalizeSelect = normalizeSelect; window.deleteEvaluation = deleteEvaluation;
+  window.viewReportDetails = viewReportDetails; window.exportSingleReportToExcel = exportSingleReportToExcel; window.exportSingleReportToPDF = exportSingleReportToPDF;
 
   render();
 </script>
