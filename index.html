@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
-  <title>Adare General Hospital | SBFR AI System</title>
+  <meta name="theme-color" content="#0a5c7e">
+  <title>Adare Hospital | Enterprise Evaluation System</title>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.30.0/tabler-icons.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     :root {
@@ -14,546 +15,298 @@
       --success: #2e7d64; --success-light: #e6f4ef; --danger: #c62828; --danger-light: #ffebee;
       --warning: #ed6c02; --warning-light: #fff4e5; --info: #0284c7; --info-light: #e0f2fe;
       --gray-50: #f8fafc; --gray-100: #f1f5f9; --gray-200: #e2e8f0; --gray-300: #cbd5e1;
-      --gray-600: #475569; --gray-700: #334155; --gray-800: #1e293b;
+      --gray-600: #475569; --gray-700: #334155; --gray-800: #1e293b; --gray-900: #0f172a;
       --shadow-sm: 0 1px 2px rgba(0,0,0,0.05); --shadow-md: 0 4px 6px -1px rgba(0,0,0,0.1);
       --radius-sm: 8px; --radius-md: 12px; --radius-lg: 16px; --radius-xl: 24px;
     }
-    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: var(--gray-50); color: var(--gray-800); line-height: 1.5; }
-    .app-container { max-width: 600px; margin: 0 auto; background: var(--gray-50); min-height: 100vh; }
-    .card { background: white; border-radius: var(--radius-lg); padding: 1.25rem; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); }
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-md); font-weight: 500; font-size: 14px; transition: all 0.2s; cursor: pointer; border: none; background: white; border: 1px solid var(--gray-300); }
-    .btn-primary { background: var(--primary); color: white; border: none; }
-    .btn-success { background: var(--success); color: white; border: none; }
-    .btn-excel { background: #1d6f42; color: white; border: none; }
-    .btn-pdf { background: #dc2626; color: white; border: none; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; background: var(--gray-50); transition: all 0.3s; }
+    body.dark { --gray-50: #0f172a; --gray-100: #1e293b; --gray-200: #334155; --gray-300: #475569; --gray-600: #94a3b8; --gray-700: #cbd5e1; --gray-800: #e2e8f0; background: #0f172a; }
+    .app-container { display: flex; min-height: 100vh; }
+    /* Sidebar */
+    .sidebar { width: 260px; background: white; border-right: 1px solid var(--gray-200); position: fixed; height: 100vh; overflow-y: auto; transition: all 0.3s; z-index: 100; }
+    body.dark .sidebar { background: #1e293b; }
+    .sidebar-header { padding: 20px; border-bottom: 1px solid var(--gray-200); display: flex; align-items: center; gap: 12px; }
+    .sidebar-header .logo { width: 40px; height: 40px; background: var(--primary); border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+    .sidebar-header h1 { font-size: 18px; font-weight: 600; }
+    .nav-item { display: flex; align-items: center; gap: 12px; padding: 12px 20px; margin: 4px 12px; border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s; color: var(--gray-600); }
+    .nav-item:hover, .nav-item.active { background: var(--primary-light); color: var(--primary); }
+    body.dark .nav-item:hover, body.dark .nav-item.active { background: var(--primary-dark); color: white; }
+    .main-content { flex: 1; margin-left: 260px; padding: 20px; }
+    /* Top bar */
+    .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
+    .page-title { font-size: 24px; font-weight: 600; }
+    .user-info { display: flex; align-items: center; gap: 16px; }
+    .avatar { width: 40px; height: 40px; background: var(--primary); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; }
+    /* Cards */
+    .card { background: white; border-radius: var(--radius-lg); padding: 20px; box-shadow: var(--shadow-sm); border: 1px solid var(--gray-200); margin-bottom: 20px; }
+    body.dark .card { background: #1e293b; }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 24px; }
+    .stat-card { background: white; border-radius: var(--radius-lg); padding: 20px; border: 1px solid var(--gray-200); transition: transform 0.2s; }
+    body.dark .stat-card { background: #1e293b; }
+    .stat-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+    .stat-icon { width: 48px; height: 48px; border-radius: var(--radius-md); display: flex; align-items: center; justify-content: center; margin-bottom: 12px; }
+    .stat-value { font-size: 28px; font-weight: 700; }
+    .stat-label { font-size: 13px; color: var(--gray-600); margin-top: 4px; }
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-bottom: 24px; }
+    .chart-container { height: 300px; position: relative; }
+    /* Buttons */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 18px; border-radius: var(--radius-md); font-weight: 500; font-size: 14px; cursor: pointer; border: none; transition: all 0.2s; }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
     .btn-outline { background: transparent; border: 1px solid var(--gray-300); }
-    .btn-yes { background: var(--success); color: white; border: none; flex: 1; padding: 12px; font-size: 16px; font-weight: 600; }
-    .btn-no { background: var(--danger); color: white; border: none; flex: 1; padding: 12px; font-size: 16px; font-weight: 600; }
-    .btn-yes:active, .btn-no:active { transform: scale(0.97); }
-    input, textarea, select { width: 100%; padding: 12px 14px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-size: 14px; background: white; }
-    input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10,92,126,0.1); }
-    label { font-size: 13px; font-weight: 500; color: var(--gray-700); margin-bottom: 6px; display: block; }
-    .progress-bar { height: 6px; background: var(--gray-200); border-radius: 10px; overflow: hidden; }
-    .progress-fill { height: 100%; background: var(--success); transition: width 0.3s ease; }
-    .ai-insight { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
-    .metric-card { background: white; border-radius: var(--radius-md); padding: 12px; text-align: center; border: 1px solid var(--gray-200); }
-    .toast-message { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--gray-800); color: white; padding: 8px 16px; border-radius: 40px; font-size: 12px; z-index: 1000; animation: slideIn 0.3s ease; }
-    .report-item { background: white; border-radius: var(--radius-md); padding: 12px; margin-bottom: 8px; border-left: 4px solid var(--primary); cursor: pointer; transition: all 0.2s; }
-    .report-item:hover { transform: translateX(4px); box-shadow: var(--shadow-md); }
-    .filter-bar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px; }
-    .filter-bar input { flex: 1; min-width: 120px; }
-    .search-box { position: relative; margin-bottom: 15px; }
-    .search-box input { padding-left: 40px; }
-    .search-box i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gray-600); }
-    @keyframes slideIn { from { opacity: 0; transform: translateX(-50%) translateY(20px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
-    @media print { .no-print { display: none !important; } body { background: white; } .card { box-shadow: none; border: 1px solid #ddd; } }
+    /* Forms */
+    input, select, textarea { width: 100%; padding: 12px 14px; border: 1px solid var(--gray-300); border-radius: var(--radius-md); font-size: 14px; background: white; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(10,92,126,0.1); }
+    label { font-size: 13px; font-weight: 500; margin-bottom: 6px; display: block; }
+    /* Table */
+    .data-table { width: 100%; border-collapse: collapse; }
+    .data-table th, .data-table td { padding: 12px; text-align: left; border-bottom: 1px solid var(--gray-200); }
+    /* Modal */
+    .modal { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-content { background: white; border-radius: var(--radius-lg); max-width: 500px; width: 90%; max-height: 80vh; overflow-y: auto; padding: 24px; }
+    body.dark .modal-content { background: #1e293b; }
+    /* Notification */
+    .notification { position: fixed; bottom: 20px; right: 20px; background: var(--gray-800); color: white; padding: 12px 20px; border-radius: var(--radius-md); z-index: 1100; animation: slideIn 0.3s ease; }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(100px); } to { opacity: 1; transform: translateX(0); } }
+    /* Responsive */
+    @media (max-width: 768px) { .sidebar { transform: translateX(-100%); } .sidebar.open { transform: translateX(0); } .main-content { margin-left: 0; } .charts-grid { grid-template-columns: 1fr; } .stats-grid { grid-template-columns: repeat(2,1fr); } }
+    /* Dark mode toggle */
+    .theme-toggle { cursor: pointer; padding: 8px; border-radius: 50%; background: var(--gray-100); }
   </style>
 </head>
 <body>
-<div id="root" class="app-container"></div>
+<div class="app-container" id="app">
+  <div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo"><i class="ti ti-building-hospital" style="color: white; font-size: 20px;"></i></div>
+      <h1>Adare Hospital<br><span style="font-size: 10px; font-weight: normal;">Enterprise Eval System</span></h1>
+    </div>
+    <div class="nav-menu" id="navMenu"></div>
+  </div>
+  <div class="main-content">
+    <div class="top-bar">
+      <h2 class="page-title" id="pageTitle">Dashboard</h2>
+      <div class="user-info">
+        <span class="theme-toggle" onclick="toggleTheme()"><i class="ti ti-sun-moon"></i></span>
+        <div class="avatar" id="userAvatar">A</div>
+        <span id="userNameDisplay">Admin</span>
+        <button class="btn btn-outline" onclick="logout()" style="padding: 6px 12px;"><i class="ti ti-logout"></i></button>
+      </div>
+    </div>
+    <div id="mainContent"></div>
+  </div>
+</div>
 
 <script>
   // ============================================================
-  // ADARE GENERAL HOSPITAL - 13 UNITS COMPLETE CHECKLIST
+  // CONSTANTS & INITIAL DATA
   // ============================================================
-  const UNITS = [
-    { id: "gyni", name: "GYNI Ward", n: 1, icon: "ti-gender-female", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff on duty", t: "num" },
-      { k: "dressCode", l: "Dress code compliance", t: "yn" }, { k: "physicianRounds", l: "Physician rounds conducted", t: "yn" },
-      { k: "nursingRounds", l: "Nursing rounds conducted", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "ob", name: "OB Emergency", n: 2, icon: "ti-ambulance", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "emergencyPrep", l: "Emergency preparedness", t: "yn" },
-      { k: "ambulanceReadiness", l: "Ambulance readiness", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "aeopd", name: "AEOPD", n: 3, icon: "ti-lungs", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "emergencyTriage", l: "Triage within 5min", t: "yn" },
-      { k: "physicianRounds", l: "Physician rounds", t: "yn" }, { k: "nursingRounds", l: "Nursing rounds", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "imaging", name: "Imaging", n: 4, icon: "ti-radioactive", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "equipmentFunctional", l: "Equipment functional", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "pharmacy", name: "Pharmacy", n: 5, icon: "ti-pill", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "medward", name: "Medical Ward", n: 6, icon: "ti-building-hospital", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "physicianRounds", l: "Physician rounds", t: "yn" },
-      { k: "nursingRounds", l: "Nursing rounds", t: "yn" }, { k: "stockOut", l: "Stock-out", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "nicu", name: "NICU", n: 7, icon: "ti-baby-carriage", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "equipmentFunctional", l: "Equipment functional", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "surgward", name: "Surgical Ward", n: 8, icon: "ti-stethoscope", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "instrumentsAvailable", l: "Instruments available", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "or", name: "OR", n: 9, icon: "ti-scalpel", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "orPreparedness", l: "OR preparedness", t: "yn" },
-      { k: "equipmentFunctional", l: "Equipment functional", t: "yn" }, { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "emerglab", name: "Emergency Lab", n: 10, icon: "ti-flask", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "criticalSupplies", l: "Critical supplies", t: "yn" },
-      { k: "bloodStock", l: "Blood stock", t: "sel", opts: ["Adequate", "Inadequate"] }, { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "inpatlab", name: "Inpatient Lab", n: 11, icon: "ti-microscope", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "dressCode", l: "Dress code", t: "yn" }, { k: "labEfficient", l: "Lab efficient", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "guards", name: "Security", n: 12, icon: "ti-shield-check", fields: [
-      { k: "totalGuards", l: "Total guards", t: "num" }, { k: "postsCovered", l: "Posts covered", t: "yn" },
-      { k: "securityOfficer", l: "Security officer present", t: "yn" }, { k: "notes", l: "Notes", t: "area" }
-    ] },
-    { id: "liaison", name: "Liaison Office", n: 13, icon: "ti-clipboard-list", fields: [
-      { k: "staffAvailability", l: "Staff Availability", t: "yn" }, { k: "staffCount", l: "Total staff", t: "num" },
-      { k: "ambulanceReadiness", l: "Ambulance ready", t: "yn" }, { k: "freeBedReport", l: "Free bed report", t: "yn" },
-      { k: "notes", l: "Notes", t: "area" }
-    ] }
+  const ROLES = { SUPER_ADMIN: 'super_admin', ADMIN: 'admin', SUPERVISOR: 'supervisor', EVALUATOR: 'evaluator', VIEWER: 'viewer' };
+  const DEFAULT_UNITS = [
+    { id: 'u1', name: 'GYN Ward', order: 1 }, { id: 'u2', name: 'OB Emergency', order: 2 }, { id: 'u3', name: 'AEOPD', order: 3 },
+    { id: 'u4', name: 'Imaging', order: 4 }, { id: 'u5', name: 'Pharmacy', order: 5 }, { id: 'u6', name: 'Medical Ward', order: 6 },
+    { id: 'u7', name: 'NICU', order: 7 }, { id: 'u8', name: 'Surgical Ward', order: 8 }, { id: 'u9', name: 'OR', order: 9 },
+    { id: 'u10', name: 'Emergency Lab', order: 10 }, { id: 'u11', name: 'Inpatient Lab', order: 11 }, { id: 'u12', name: 'Security', order: 12 }, { id: 'u13', name: 'Liaison Office', order: 13 }
   ];
-
-  // ============================================================
-  // AI REPORT GENERATOR
-  // ============================================================
-  const generateAIReport = (data, evaluator, date) => {
-    const allStaff = []; const allDress = []; const stockOuts = []; const equipmentIssues = [];
-    let completedUnits = 0;
-    UNITS.forEach(unit => {
-      const d = data[unit.id] || {};
-      if (d.completed) completedUnits++;
-      if (d.staffAvailability === 'Yes') allStaff.push(true);
-      if (d.staffAvailability === 'No') allStaff.push(false);
-      if (d.dressCode === 'Yes') allDress.push(true);
-      if (d.dressCode === 'No') allDress.push(false);
-      if (d.stockOut === 'Yes') stockOuts.push(unit.name);
-      if (d.equipmentFunctional === 'No') equipmentIssues.push(unit.name);
-    });
-    const staffRate = allStaff.length ? Math.round((allStaff.filter(v=>v).length / allStaff.length) * 100) : 0;
-    const dressRate = allDress.length ? Math.round((allDress.filter(v=>v).length / allDress.length) * 100) : 0;
-    const completionRate = Math.round((completedUnits / UNITS.length) * 100);
-    let riskLevel = staffRate < 70 || dressRate < 70 || stockOuts.length > 2 ? 'High' : (staffRate < 85 || dressRate < 85 ? 'Medium' : 'Low');
-    let narrative = `Evaluation by ${evaluator} on ${date}. ${completedUnits}/${UNITS.length} units completed (${completionRate}%). Staff compliance: ${staffRate}%, Dress code: ${dressRate}%. `;
-    const recommendations = [];
-    if (staffRate < 80) recommendations.push(`Increase staff availability to ${80}% (current: ${staffRate}%)`);
-    if (dressRate < 80) recommendations.push(`Conduct dress code training for all clinical staff`);
-    if (stockOuts.length) recommendations.push(`Review supply chain for ${stockOuts.length} unit(s) with stock-outs`);
-    if (recommendations.length === 0) recommendations.push(`Maintain current high standards`);
-    return { staffRate, dressRate, completionRate, riskLevel, stockOuts, recommendations, narrative };
-  };
-
-  const exportBeautifulPDF = (data, evaluator, date) => {
-    const report = generateAIReport(data, evaluator, date);
-    const element = document.createElement('div');
-    element.style.padding = '40px';
-    element.style.fontFamily = "'Times New Roman', Georgia, serif";
-    element.style.maxWidth = '800px';
-    element.style.margin = '0 auto';
-    element.style.backgroundColor = 'white';
-    element.innerHTML = `
-      <div style="text-align: center; border-bottom: 2px solid #0a5c7e; padding-bottom: 20px; margin-bottom: 20px;">
-        <h1 style="color: #0a5c7e;">ADARE GENERAL HOSPITAL</h1>
-        <h2>Weekend SBFR Task Force Report</h2>
-        <p><strong>Evaluator:</strong> ${evaluator} | <strong>Date:</strong> ${date}</p>
-      </div>
-      <div style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 20px; border-radius: 12px; margin-bottom: 20px;">
-        <h3>🤖 AI Executive Summary</h3>
-        <p>${report.narrative}</p>
-        <p><strong>Risk Level:</strong> ${report.riskLevel}</p>
-      </div>
-      <div style="display: grid; grid-template-columns: repeat(3,1fr); gap: 15px; margin-bottom: 20px;">
-        <div style="background: #e8f4f8; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.completionRate}%</div><div>Completion</div></div>
-        <div style="background: #e6f4ef; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.staffRate}%</div><div>Staff Availability</div></div>
-        <div style="background: #e0f2fe; padding: 15px; text-align: center; border-radius: 12px;"><div style="font-size: 32px; font-weight: 700;">${report.dressRate}%</div><div>Dress Code</div></div>
-      </div>
-      <h3>📋 Units Summary</h3>
-      <table style="width:100%; border-collapse: collapse;">${UNITS.map(u => { const d = data[u.id] || {}; return `<tr style="border-bottom:1px solid #ddd;"><td style="padding:8px;">${u.name}</td><td style="padding:8px;">${d.staffAvailability || '-'}</td><td style="padding:8px;">${d.dressCode || '-'}</td><td style="padding:8px;">${d.completed ? '✓' : '○'}</td></tr>`; }).join('')}</table>
-      <div style="margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 12px;"><h3>🎯 Recommendations</h3><ul>${report.recommendations.map(r => `<li>${r}</li>`).join('')}</ul></div>
-      <div style="text-align: center; margin-top: 20px; font-size: 10px; color: #666;">Generated by Adare General Hospital SBFR AI System</div>
-    `;
-    html2pdf().set({ margin: [0.5,0.5,0.5,0.5], filename: `SBFR_Report_${evaluator}_${date}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'a4', orientation: 'portrait' } }).from(element).save();
-    showToast("PDF Report generated!");
-  };
-
-  // ============================================================
-  // USER MANAGEMENT SYSTEM
-  // ============================================================
   let users = [
-    { id: 1, username: "admin", password: "admin123", role: "admin", name: "System Administrator" },
-    { id: 2, username: "evaluator1", password: "eval123", role: "evaluator", name: "John Evaluator" }
+    { id: 1, username: 'admin', password: 'admin123', name: 'Super Admin', role: ROLES.SUPER_ADMIN, createdAt: new Date().toISOString() },
+    { id: 2, username: 'supervisor', password: 'super123', name: 'Jane Supervisor', role: ROLES.SUPERVISOR, createdAt: new Date().toISOString() },
+    { id: 3, username: 'evaluator', password: 'eval123', name: 'John Evaluator', role: ROLES.EVALUATOR, createdAt: new Date().toISOString() }
   ];
   let currentUser = null;
+  let units = [...DEFAULT_UNITS];
   let evaluations = [];
+  let auditLogs = [];
+  let activeEvaluation = null;
+  let charts = {};
 
-  const loadUsers = () => { const saved = localStorage.getItem("sbfr_users"); if(saved) { try { users = JSON.parse(saved); } catch(e) {} } };
-  const saveUsers = () => { localStorage.setItem("sbfr_users", JSON.stringify(users)); };
+  // ============================================================
+  // UTILITIES
+  // ============================================================
+  const showNotification = (msg, type = 'success') => { const div = document.createElement('div'); div.className = 'notification'; div.innerHTML = `<i class="ti ti-${type === 'success' ? 'check' : type === 'warning' ? 'alert-triangle' : 'info-circle'}"></i> ${msg}`; document.body.appendChild(div); setTimeout(() => div.remove(), 3000); };
+  const addAuditLog = (action, details) => { auditLogs.unshift({ id: Date.now(), user: currentUser?.username || 'system', action, details, timestamp: new Date().toISOString() }); localStorage.setItem('audit_logs', JSON.stringify(auditLogs.slice(0, 500))); };
+  const loadData = () => {
+    const savedUsers = localStorage.getItem('hospital_users'); if (savedUsers) users = JSON.parse(savedUsers);
+    const savedUnits = localStorage.getItem('hospital_units'); if (savedUnits) units = JSON.parse(savedUnits);
+    const savedEvals = localStorage.getItem('hospital_evaluations'); if (savedEvals) evaluations = JSON.parse(savedEvals);
+    const savedLogs = localStorage.getItem('audit_logs'); if (savedLogs) auditLogs = JSON.parse(savedLogs);
+    const savedSession = localStorage.getItem('current_session'); if (savedSession) { const s = JSON.parse(savedSession); if (new Date(s.expiry) > new Date()) { currentUser = users.find(u => u.id === s.userId); } else localStorage.removeItem('current_session'); }
+  };
+  const saveData = () => { localStorage.setItem('hospital_users', JSON.stringify(users)); localStorage.setItem('hospital_units', JSON.stringify(units)); localStorage.setItem('hospital_evaluations', JSON.stringify(evaluations)); localStorage.setItem('audit_logs', JSON.stringify(auditLogs.slice(0, 500))); };
+  const saveSession = () => { if (currentUser) localStorage.setItem('current_session', JSON.stringify({ userId: currentUser.id, expiry: new Date(Date.now() + 8 * 3600000).toISOString() })); };
   
   // ============================================================
-  // APP STATE
+  // AI ANALYSIS ENGINE
   // ============================================================
-  let state = {
-    screen: "login",
-    evaluator: "",
-    evalDate: new Date().toISOString().split("T")[0],
-    activeUnit: 0,
-    data: Object.fromEntries(UNITS.map(u => [u.id, {}])),
-    past: [],
-    showReport: false,
-    adminView: "dashboard",
-    editUser: null,
-    // Report filter states
-    filterFromDate: "",
-    filterToDate: "",
-    searchQuery: ""
+  const generateAIAnalysis = () => {
+    const totalEvals = evaluations.length;
+    const completed = evaluations.filter(e => e.completed === true).length;
+    const staffAvail = evaluations.reduce((acc, e) => acc + (e.staffScore || 0), 0) / (totalEvals || 1);
+    const equipmentReady = evaluations.reduce((acc, e) => acc + (e.equipScore || 0), 0) / (totalEvals || 1);
+    const complianceScore = Math.min(100, Math.round((staffAvail + equipmentReady) / 2 * 100));
+    const riskScore = 100 - complianceScore;
+    const performanceScore = Math.round(completed / (totalEvals || 1) * 100);
+    const completionScore = Math.round(completed / (totalEvals || 1) * 100);
+    let riskLevel = riskScore > 60 ? 'Critical' : riskScore > 30 ? 'Medium' : 'Low';
+    let recommendations = [];
+    if (staffAvail < 0.7) recommendations.push('⚠️ Staff availability below 70% - immediate review required');
+    if (equipmentReady < 0.75) recommendations.push('🔧 Equipment readiness at risk - schedule maintenance');
+    if (complianceScore < 70) recommendations.push('📋 Overall compliance low - conduct training sessions');
+    if (recommendations.length === 0) recommendations.push('✅ All metrics within acceptable range - maintain current protocols');
+    return { totalEvals, completed, pending: totalEvals - completed, complianceScore, riskScore, performanceScore, completionScore, riskLevel, staffAvail: Math.round(staffAvail * 100), equipmentReady: Math.round(equipmentReady * 100), recommendations };
+  };
+  const getDepartmentRanking = () => { return units.map(u => { const evals = evaluations.filter(e => e.unitId === u.id); const score = evals.reduce((acc, e) => acc + (e.compliance || 70), 0) / (evals.length || 1); return { ...u, score: Math.round(score) }; }).sort((a,b) => b.score - a.score); };
+
+  // ============================================================
+  // DASHBOARD & CHARTS
+  // ============================================================
+  const renderDashboard = () => {
+    const ai = generateAIAnalysis();
+    const ranking = getDepartmentRanking();
+    document.getElementById('pageTitle').innerText = 'Dashboard';
+    document.getElementById('mainContent').innerHTML = `
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-icon" style="background:var(--primary-light);"><i class="ti ti-checklist" style="color:var(--primary); font-size:24px;"></i></div><div class="stat-value">${ai.totalEvals}</div><div class="stat-label">Total Evaluations</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--success-light);"><i class="ti ti-check" style="color:var(--success); font-size:24px;"></i></div><div class="stat-value">${ai.completed}</div><div class="stat-label">Completed</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:var(--warning-light);"><i class="ti ti-clock" style="color:var(--warning); font-size:24px;"></i></div><div class="stat-value">${ai.pending}</div><div class="stat-label">Pending</div></div>
+        <div class="stat-card"><div class="stat-icon" style="background:${ai.riskLevel === 'Critical' ? '#ffebee' : '#e6f4ef'}"><i class="ti ti-shield" style="color:${ai.riskLevel === 'Critical' ? 'var(--danger)' : 'var(--success)'}; font-size:24px;"></i></div><div class="stat-value">${ai.complianceScore}%</div><div class="stat-label">Compliance</div></div>
+      </div>
+      <div class="charts-grid">
+        <div class="card"><h3>Compliance Overview</h3><canvas id="complianceChart"></canvas></div>
+        <div class="card"><h3>Department Performance</h3><canvas id="deptChart"></canvas></div>
+      </div>
+      <div class="card" style="background: linear-gradient(135deg, #667eea, #764ba2); color: white;"><h3><i class="ti ti-robot"></i> AI Intelligence Report</h3><p><strong>Risk Level:</strong> ${ai.riskLevel} | <strong>Staff Availability:</strong> ${ai.staffAvail}% | <strong>Equipment Ready:</strong> ${ai.equipmentReady}%</p><ul style="margin-top:10px; margin-left:20px;">${ai.recommendations.map(r => `<li>${r}</li>`).join('')}</ul></div>
+      <div class="card"><h3>Department Rankings</h3><table class="data-table"><thead><tr><th>Department</th><th>Compliance Score</th><th>Status</th></tr></thead><tbody>${ranking.slice(0,5).map(d => `<tr><td>${d.name}</td><td><div style="background:#e2e8f0; border-radius:10px; height:8px; width:100%;"><div style="width:${d.score}%; background:var(--success); height:8px; border-radius:10px;"></div></div>${d.score}%</td><td>${d.score >= 80 ? '✅ Good' : d.score >= 60 ? '⚠️ Average' : '🔴 Critical'}</td></tr>`).join('')}</tbody></table></div>
+    `;
+    setTimeout(() => {
+      const ai2 = generateAIAnalysis();
+      if (charts.compliance) charts.compliance.destroy();
+      charts.compliance = new Chart(document.getElementById('complianceChart'), { type: 'doughnut', data: { labels: ['Compliant', 'Non-Compliant'], datasets: [{ data: [ai2.complianceScore, 100 - ai2.complianceScore], backgroundColor: ['#2e7d64', '#c62828'] }] }, options: { responsive: true, maintainAspectRatio: true } });
+      if (charts.dept) charts.dept.destroy();
+      const ranking2 = getDepartmentRanking();
+      charts.dept = new Chart(document.getElementById('deptChart'), { type: 'bar', data: { labels: ranking2.slice(0,6).map(d => d.name.substring(0,10)), datasets: [{ label: 'Compliance %', data: ranking2.slice(0,6).map(d => d.score), backgroundColor: '#0a5c7e' }] }, options: { responsive: true, maintainAspectRatio: true, scales: { y: { max: 100 } } } });
+    }, 100);
   };
 
-  const showToast = (msg) => { const toast = document.createElement('div'); toast.className = 'toast-message'; toast.innerText = msg; document.body.appendChild(toast); setTimeout(() => toast.remove(), 2000); };
-  const saveToLocalStorage = () => { localStorage.setItem("sbfr_data", JSON.stringify({ evaluator: state.evaluator, evalDate: state.evalDate, data: state.data, past: state.past, evaluations })); };
-  const loadFromLocalStorage = () => { const saved = localStorage.getItem("sbfr_data"); if(saved) { try { const p = JSON.parse(saved); state.evaluator = p.evaluator || ""; state.evalDate = p.evalDate || new Date().toISOString().split("T")[0]; state.data = p.data || Object.fromEntries(UNITS.map(u => [u.id, {}])); state.past = p.past || []; evaluations = p.evaluations || []; } catch(e) {} } };
-  loadUsers(); loadFromLocalStorage(); saveUsers();
-
-  const setState = (patch) => { Object.assign(state, typeof patch === "function" ? patch(state) : patch); render(); saveToLocalStorage(); };
-  
-  const setYesNo = (uid, k, value) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid][k] = value; saveToLocalStorage(); renderFormOnly(); };
-  const updField = (uid, k, v) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid][k] = v; saveToLocalStorage(); };
-  const markComplete = (uid) => { if (!state.data[uid]) state.data[uid] = {}; state.data[uid].completed = true; saveToLocalStorage(); showToast(`✅ ${UNITS.find(u => u.id === uid)?.name} completed!`); if (state.activeUnit < UNITS.length - 1) setState({ activeUnit: state.activeUnit + 1 }); else setState({ screen: 'summary' }); };
-  const getCompleted = () => Object.values(state.data).filter(d => d?.completed).length;
-  const getPct = () => Math.round((getCompleted() / UNITS.length) * 100);
-
+  // ============================================================
+  // EVALUATION MODULE
+  // ============================================================
+  const renderEvaluation = () => {
+    document.getElementById('pageTitle').innerText = 'New Evaluation';
+    document.getElementById('mainContent').innerHTML = `
+      <div class="card"><h3>Select Department</h3><select id="evalUnitSelect" style="margin-bottom:20px;">${units.map(u => `<option value="${u.id}">${u.name}</option>`).join('')}</select>
+      <div id="evalForm"></div><button class="btn btn-primary" onclick="saveEvaluation()">Save Evaluation</button></div>
+    `;
+    document.getElementById('evalUnitSelect').onchange = () => renderEvalForm(document.getElementById('evalUnitSelect').value);
+    renderEvalForm(units[0]?.id);
+  };
+  const renderEvalForm = (unitId) => {
+    const existing = evaluations.find(e => e.unitId === unitId && e.createdBy === currentUser?.id && !e.completed) || { staffScore: 70, equipScore: 70, compliance: 70, notes: '' };
+    document.getElementById('evalForm').innerHTML = `
+      <label>Staff Availability (%)</label><input type="range" id="staffScore" min="0" max="100" value="${existing.staffScore || 70}" oninput="document.getElementById('staffVal').innerText=this.value+'%'"><span id="staffVal">${existing.staffScore || 70}%</span>
+      <label>Equipment Readiness (%)</label><input type="range" id="equipScore" min="0" max="100" value="${existing.equipScore || 70}" oninput="document.getElementById('equipVal').innerText=this.value+'%'"><span id="equipVal">${existing.equipScore || 70}%</span>
+      <label>Overall Compliance (%)</label><input type="number" id="compliance" value="${existing.compliance || 70}" min="0" max="100">
+      <label>Notes / Observations</label><textarea id="notes" rows="3">${existing.notes || ''}</textarea>
+      <div style="margin-top:12px;"><label>Photo Evidence</label><input type="file" id="photoUpload" accept="image/*"></div>
+    `;
+  };
   const saveEvaluation = () => {
-    const newEval = { id: Date.now(), date: state.evalDate, evaluator: state.evaluator, data: JSON.parse(JSON.stringify(state.data)), completed: getCompleted(), timestamp: new Date().toISOString() };
-    evaluations.unshift(newEval);
-    setState({ past: [newEval, ...state.past] });
-    showToast("Evaluation saved! Go to Reports to view.");
+    const unitId = document.getElementById('evalUnitSelect')?.value;
+    if (!unitId) return;
+    const staffScore = parseInt(document.getElementById('staffScore')?.value || 70);
+    const equipScore = parseInt(document.getElementById('equipScore')?.value || 70);
+    const compliance = parseInt(document.getElementById('compliance')?.value || 70);
+    const notes = document.getElementById('notes')?.value || '';
+    const existingIdx = evaluations.findIndex(e => e.unitId === unitId && e.createdBy === currentUser?.id && !e.completed);
+    const evalData = { unitId, staffScore, equipScore, compliance, notes, completed: false, createdBy: currentUser?.id, date: new Date().toISOString().split('T')[0], updatedAt: new Date().toISOString() };
+    if (existingIdx >= 0) evaluations[existingIdx] = { ...evaluations[existingIdx], ...evalData };
+    else evaluations.push({ id: Date.now(), ...evalData });
+    saveData(); addAuditLog('save_evaluation', `Saved evaluation for unit ${unitId}`); showNotification('Evaluation saved!'); renderEvaluationsList();
   };
-
-  const deleteEvaluation = (id) => { evaluations = evaluations.filter(e => e.id !== id); saveToLocalStorage(); showToast("Report deleted"); setState({}); render(); };
-
-  // Filtered reports based on date range and search
-  const getFilteredReports = () => {
-    let filtered = [...evaluations];
-    if (state.filterFromDate) filtered = filtered.filter(e => e.date >= state.filterFromDate);
-    if (state.filterToDate) filtered = filtered.filter(e => e.date <= state.filterToDate);
-    if (state.searchQuery) filtered = filtered.filter(e => e.evaluator.toLowerCase().includes(state.searchQuery.toLowerCase()));
-    return filtered.sort((a,b) => new Date(b.date) - new Date(a.date));
+  const renderEvaluationsList = () => {
+    document.getElementById('pageTitle').innerText = 'All Evaluations';
+    document.getElementById('mainContent').innerHTML = `<div class="card"><table class="data-table"><thead><tr><th>Department</th><th>Date</th><th>Staff %</th><th>Equipment %</th><th>Compliance</th><th>Status</th><th>Actions</th></tr></thead><tbody>${evaluations.filter(e => currentUser?.role === ROLES.SUPER_ADMIN || currentUser?.role === ROLES.ADMIN || e.createdBy === currentUser?.id).map(e => { const u = units.find(u => u.id === e.unitId); return `<tr><td>${u?.name || e.unitId}</td><td>${e.date}</td><td>${e.staffScore}%</td><td>${e.equipScore}%</td><td>${e.compliance}%</td><td>${e.completed ? '✅ Completed' : '📝 Draft'}</td><td><button class="btn btn-outline" style="padding:4px 8px;" onclick="completeEvaluation(${e.id})">Complete</button> <button class="btn btn-danger" style="padding:4px 8px;" onclick="deleteEvaluation(${e.id})">Delete</button></td></tr>`; }).join('')}</tbody></table></div>`;
   };
-
-  const exportToExcel = () => {
-    try {
-      const wb = XLSX.utils.book_new();
-      const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", state.evaluator], ["Date:", state.evalDate], []];
-      data.push(["UNIT", "STAFF", "DRESS", "STOCK", "COMPLETED", "NOTES"]);
-      UNITS.forEach(u => { const d = state.data[u.id] || {}; data.push([u.name, d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", d.completed ? "Yes" : "No", (d.notes || "").substring(0, 50)]); });
-      XLSX.writeFile(wb, `Adare_SBFR_${state.evaluator}_${state.evalDate}.xlsx`);
-      showToast("Excel exported!");
-    } catch(e) { showToast("Export error"); }
-  };
+  const completeEvaluation = (id) => { const idx = evaluations.findIndex(e => e.id === id); if (idx >= 0) { evaluations[idx].completed = true; evaluations[idx].completedAt = new Date().toISOString(); saveData(); addAuditLog('complete_evaluation', `Completed evaluation ID ${id}`); showNotification('Evaluation completed!'); renderEvaluationsList(); } };
+  const deleteEvaluation = (id) => { evaluations = evaluations.filter(e => e.id !== id); saveData(); showNotification('Evaluation deleted'); renderEvaluationsList(); };
 
   // ============================================================
-  // USER MANAGEMENT FUNCTIONS
+  // USER MANAGEMENT (ADMIN)
   // ============================================================
-  const login = (username, password) => {
-    const user = users.find(u => u.username === username && u.password === password);
-    if (user) { currentUser = user; setState({ screen: user.role === "admin" ? "admin" : "dashboard", evaluator: user.name }); showToast(`Welcome ${user.name}!`); return true; }
-    showToast("Invalid username or password"); return false;
+  const renderUserManagement = () => {
+    document.getElementById('pageTitle').innerText = 'User Management';
+    document.getElementById('mainContent').innerHTML = `<div class="card"><button class="btn btn-primary" onclick="showAddUserModal()"><i class="ti ti-plus"></i> Add User</button><table class="data-table" style="margin-top:16px;"><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Actions</th></tr></thead><tbody>${users.map(u => `<tr><td>${u.name}</td><td>${u.username}</td><td>${u.role}</td><td><button class="btn btn-outline" onclick="editUser(${u.id})">Edit</button> ${u.id !== currentUser?.id ? `<button class="btn btn-danger" onclick="deleteUser(${u.id})">Delete</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
   };
-  const logout = () => { currentUser = null; setState({ screen: "login", evaluator: "", data: Object.fromEntries(UNITS.map(u => [u.id, {}])), activeUnit: 0 }); };
-  const createUser = (userData) => { const newId = Math.max(...users.map(u => u.id), 0) + 1; users.push({ ...userData, id: newId }); saveUsers(); showToast(`User created`); setState({ adminView: "users" }); };
-  const deleteUser = (userId) => { if (userId === currentUser?.id) { showToast("Cannot delete yourself"); return; } users = users.filter(u => u.id !== userId); saveUsers(); showToast("User deleted"); setState({ adminView: "users" }); };
-  const updateUser = (userId, updates) => { const index = users.findIndex(u => u.id === userId); if (index !== -1) { users[index] = { ...users[index], ...updates }; saveUsers(); showToast("User updated"); setState({ adminView: "users", editUser: null }); } };
+  const showAddUserModal = () => { document.getElementById('mainContent').innerHTML += `<div class="modal" id="userModal"><div class="modal-content"><h3>Add User</h3><label>Name</label><input id="userName"><label>Username</label><input id="userUsername"><label>Password</label><input id="userPassword" type="password"><label>Role</label><select id="userRole">${Object.values(ROLES).map(r => `<option>${r}</option>`).join('')}</select><div style="display:flex; gap:12px; margin-top:16px;"><button class="btn btn-primary" onclick="createUser()">Create</button><button class="btn btn-outline" onclick="closeModal()">Cancel</button></div></div></div>`; };
+  const closeModal = () => { const m = document.querySelector('.modal'); if (m) m.remove(); };
+  const createUser = () => { const newUser = { id: Date.now(), username: document.getElementById('userUsername').value, password: document.getElementById('userPassword').value, name: document.getElementById('userName').value, role: document.getElementById('userRole').value, createdAt: new Date().toISOString() }; users.push(newUser); saveData(); addAuditLog('create_user', `Created user ${newUser.username}`); closeModal(); renderUserManagement(); showNotification('User created'); };
+  const deleteUser = (id) => { users = users.filter(u => u.id !== id); saveData(); renderUserManagement(); showNotification('User deleted'); };
+  const editUser = (id) => { const u = users.find(u => u.id === id); if (u) { const newPass = prompt('New password (leave blank to keep)'); if (newPass) u.password = newPass; const newRole = prompt('New role (admin/supervisor/evaluator/viewer)', u.role); if (newRole) u.role = newRole; saveData(); renderUserManagement(); showNotification('User updated'); } };
 
   // ============================================================
-  // RENDER FUNCTIONS
+  // REPORTS & EXPORTS
   // ============================================================
-  const normalizeNumber = (input) => { if (!input) return ''; const match = String(input).match(/\d+/); return match ? parseInt(match[0], 10) : ''; };
-  const normalizeSelect = (input, options) => { if (!input) return ''; const str = String(input).trim().toLowerCase(); const match = options.find(opt => opt.toLowerCase().startsWith(str.slice(0, 3))); return match || input; };
-
-  const renderField = (f, uid) => {
-    const val = state.data[uid]?.[f.k] || '';
-    if (f.t === "yn") {
-      return `<div style="margin-bottom: 20px;"><label style="font-weight:600;">${f.l}</label><div style="display:flex; gap:12px; margin-top:8px;"><button class="btn-yes" onclick="setYesNo('${uid}','${f.k}','Yes')" style="background:${val==='Yes'?'#2e7d64':'#e2e8f0'}; color:${val==='Yes'?'white':'#475569'};">✓ Yes</button><button class="btn-no" onclick="setYesNo('${uid}','${f.k}','No')" style="background:${val==='No'?'#c62828':'#e2e8f0'}; color:${val==='No'?'white':'#475569'};">✗ No</button></div><input type="text" placeholder="Or type: yes/no" value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;"></div>`;
-    }
-    if (f.t === "sel") {
-      const selVal = normalizeSelect(val, f.opts || []);
-      return `<div style="margin-bottom:16px;"><label>${f.l}</label><div style="display:flex; gap:12px; margin-top:8px;">${(f.opts || []).map(opt => `<button onclick="updField('${uid}','${f.k}','${opt}')" style="flex:1; ${selVal === opt ? 'background:#0a5c7e;color:white' : ''}" class="btn">${opt}</button>`).join('')}</div><input type="text" placeholder="Type: adequate or inadequate" value="${val}" oninput="updField('${uid}','${f.k}',normalizeSelect(this.value, ${JSON.stringify(f.opts || [])}))" style="margin-top:8px;"></div>`;
-    }
-    if (f.t === "area") return `<div style="margin-bottom:16px;"><label>${f.l}</label><textarea rows="2" placeholder="Enter details..." oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;">${val}</textarea></div>`;
-    if (f.t === "num") return `<div style="margin-bottom:16px;"><label>${f.l}</label><input type="text" placeholder="Enter number" value="${val}" oninput="updField('${uid}','${f.k}',normalizeNumber(this.value))" style="margin-top:8px;"></div>`;
-    return `<div style="margin-bottom:16px;"><label>${f.l}</label><input type="text" placeholder="Enter information..." value="${val}" oninput="updField('${uid}','${f.k}',this.value)" style="margin-top:8px;"></div>`;
-  };
-
-  const renderFormOnly = () => {
-    if (state.screen === 'form') {
-      const container = document.getElementById('form-container');
-      if (container) {
-        const scrollTop = container.scrollTop;
-        const unit = UNITS[state.activeUnit];
-        container.innerHTML = `<div class="card">${unit.fields.map(f => renderField(f, unit.id)).join('')}<div style="display:flex; gap:12px; margin-top:24px;"><button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit>0) setState({activeUnit:state.activeUnit-1})" ${state.activeUnit===0?'disabled':''}>← Previous</button><button class="btn btn-success" style="flex:1;" onclick="markComplete('${unit.id}')">✓ Complete & Next →</button></div></div>`;
-        container.scrollTop = scrollTop;
-      }
-    }
-  };
-
-  // ============================================================
-  // SAVED REPORTS VIEW - WITH DATE FILTER AND SEARCH
-  // ============================================================
-  const SavedReportsView = () => {
-    const filteredReports = getFilteredReports();
-    return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-          <button class="btn btn-outline" onclick="setState({adminView:'dashboard', screen:'admin'})">← Back to Dashboard</button>
-          <h2 style="font-size: 18px;">📋 Saved Reports</h2>
-          <div style="width: 40px;"></div>
-        </div>
-        
-        <!-- Filter Section -->
-        <div class="card" style="margin-bottom: 20px;">
-          <h3 style="margin-bottom: 12px; font-size: 14px;">🔍 Filter Reports</h3>
-          <div class="filter-bar">
-            <div style="flex:1;">
-              <label style="font-size: 11px;">From Date</label>
-              <input type="date" id="filterFromDate" value="${state.filterFromDate}" onchange="setState({filterFromDate: this.value}); render();">
-            </div>
-            <div style="flex:1;">
-              <label style="font-size: 11px;">To Date</label>
-              <input type="date" id="filterToDate" value="${state.filterToDate}" onchange="setState({filterToDate: this.value}); render();">
-            </div>
-          </div>
-          <div class="search-box" style="margin-top: 12px;">
-            <i class="ti ti-search"></i>
-            <input type="text" id="searchReports" placeholder="Search by evaluator name..." value="${state.searchQuery}" oninput="setState({searchQuery: this.value}); render();">
-          </div>
-          <div style="display: flex; gap: 10px; margin-top: 12px;">
-            <button class="btn btn-outline" style="flex:1; font-size:12px;" onclick="setState({filterFromDate:'', filterToDate:'', searchQuery:''}); render();">Clear Filters</button>
-            <button class="btn btn-excel" style="flex:1; font-size:12px;" onclick="exportFilteredReportsToExcel()"><i class="ti ti-file-spreadsheet"></i> Export Filtered</button>
-          </div>
-        </div>
-        
-        <!-- Results Count -->
-        <div style="margin-bottom: 12px; font-size: 13px; color: var(--gray-600);">
-          <i class="ti ti-file-text"></i> ${filteredReports.length} report(s) found
-        </div>
-        
-        <!-- Reports List -->
-        ${filteredReports.length === 0 ? 
-          `<div class="card" style="text-align: center; padding: 40px;">
-            <i class="ti ti-file-unknown" style="font-size: 48px; color: var(--gray-400);"></i>
-            <p style="margin-top: 12px;">No reports found for the selected filters</p>
-            <button class="btn btn-primary" style="margin-top: 12px;" onclick="setState({filterFromDate:'', filterToDate:'', searchQuery:''}); render();">Clear Filters</button>
-          </div>` : 
-          filteredReports.map(e => {
-            const reportData = generateAIReport(e.data, e.evaluator, e.date);
-            return `
-              <div class="report-item" onclick="viewReportDetails(${e.id})">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px;">
-                  <div style="flex:1;">
-                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                      <strong style="font-size: 15px;">👤 ${e.evaluator}</strong>
-                      <span style="background: ${reportData.riskLevel === 'High' ? '#ffebee' : (reportData.riskLevel === 'Medium' ? '#fff4e5' : '#e6f4ef')}; color: ${reportData.riskLevel === 'High' ? '#c62828' : (reportData.riskLevel === 'Medium' ? '#ed6c02' : '#2e7d64')}; padding: 2px 10px; border-radius: 20px; font-size: 10px; font-weight: 600;">${reportData.riskLevel} Risk</span>
-                    </div>
-                    <div style="font-size: 12px; color: var(--gray-600); margin-top: 4px;">
-                      <i class="ti ti-calendar"></i> ${e.date} &nbsp;|&nbsp;
-                      <i class="ti ti-checklist"></i> ${e.completed}/${UNITS.length} units (${reportData.completionRate}%) &nbsp;|&nbsp;
-                      <i class="ti ti-chart-bar"></i> Staff: ${reportData.staffRate}% | Dress: ${reportData.dressRate}%
-                    </div>
-                    <div style="font-size: 11px; color: var(--gray-500); margin-top: 6px;">
-                      ${reportData.recommendations[0]?.substring(0, 80)}...
-                    </div>
-                  </div>
-                  <div style="display: flex; gap: 6px;">
-                    <button class="btn btn-excel" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); exportSingleReportToExcel(${e.id})"><i class="ti ti-file-spreadsheet"></i></button>
-                    <button class="btn btn-pdf" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); exportSingleReportToPDF(${e.id})"><i class="ti ti-file-pdf"></i></button>
-                    <button class="btn btn-danger" style="padding: 6px 12px; font-size: 11px;" onclick="event.stopPropagation(); deleteEvaluation(${e.id}); render();"><i class="ti ti-trash"></i></button>
-                  </div>
-                </div>
-              </div>
-            `;
-          }).join('')
-        }
-      </div>
+  const renderReports = () => {
+    const ai = generateAIAnalysis();
+    const ranking = getDepartmentRanking();
+    document.getElementById('pageTitle').innerText = 'Reports';
+    document.getElementById('mainContent').innerHTML = `
+      <div class="stats-grid"><div class="stat-card"><div class="stat-value">${ai.complianceScore}%</div><div>Compliance</div></div><div class="stat-card"><div class="stat-value">${ai.riskScore}%</div><div>Risk Score</div></div></div>
+      <div class="card"><h3>Export Reports</h3><div style="display:flex; gap:12px; flex-wrap:wrap;"><button class="btn btn-excel" onclick="exportReport('excel')">📊 Excel</button><button class="btn btn-pdf" onclick="exportReport('pdf')">📄 PDF</button><button class="btn btn-outline" onclick="exportReport('csv')">📋 CSV</button><button class="btn btn-outline" onclick="exportReport('json')">📦 JSON</button></div></div>
+      <div class="card"><h3>Department Rankings</h3><table class="data-table">${ranking.map(d => `<tr><td>${d.name}</td><td><progress value="${d.score}" max="100"></progress> ${d.score}%</td></tr>`).join('')}</table></div>
     `;
   };
-
-  // View report details modal-style
-  const viewReportDetails = (id) => {
-    const report = evaluations.find(e => e.id === id);
-    if (!report) return;
-    setState({ selectedReport: report, adminView: 'reportDetail' });
-    render();
+  const exportReport = (format) => {
+    const ai = generateAIAnalysis(); const ranking = getDepartmentRanking();
+    const data = { generated: new Date().toISOString(), summary: ai, departments: ranking, evaluations };
+    if (format === 'excel' || format === 'csv') { const ws = XLSX.utils.json_to_sheet(ranking.map(d => ({ Department: d.name, Score: d.score }))); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Report'); XLSX.writeFile(wb, `hospital_report.${format === 'excel' ? 'xlsx' : 'csv'}`); }
+    else if (format === 'json') { const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'hospital_report.json'; a.click(); }
+    else if (format === 'pdf') { showNotification('PDF generation ready - use browser print'); window.print(); }
+    addAuditLog('export_report', `Exported as ${format}`); showNotification(`Report exported as ${format}`);
   };
-
-  const ReportDetailView = () => {
-    const report = state.selectedReport;
-    if (!report) return SavedReportsView();
-    const ai = generateAIReport(report.data, report.evaluator, report.date);
-    return `
-      <div style="padding: 1.5rem;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 20px;">
-          <button class="btn btn-outline" onclick="setState({adminView:'reports', selectedReport:null})">← Back to Reports</button>
-          <h2>Report Details</h2>
-          <div style="display: flex; gap: 6px;">
-            <button class="btn btn-excel" onclick="exportSingleReportToExcel(${report.id})">Excel</button>
-            <button class="btn btn-pdf" onclick="exportSingleReportToPDF(${report.id})">PDF</button>
-          </div>
-        </div>
-        <div class="ai-insight">
-          <h3>🤖 AI Analysis</h3>
-          <p>${ai.narrative}</p>
-          <p><strong>Risk Level:</strong> <span style="color:${ai.riskLevel==='High'?'#ff6b6b':(ai.riskLevel==='Medium'?'#ffb347':'#a8e6cf')}">${ai.riskLevel}</span></p>
-        </div>
-        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 20px;">
-          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.completionRate}%</div><div>Complete</div></div>
-          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.staffRate}%</div><div>Staff</div></div>
-          <div class="metric-card"><div style="font-size: 28px; font-weight: 700;">${ai.dressRate}%</div><div>Dress</div></div>
-        </div>
-        <div class="card">
-          <h3>📊 Units Status</h3>
-          ${UNITS.map(u => { const d = report.data[u.id] || {}; return `<div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;"><span>${u.name}</span><span style="color:${d.completed?'green':'orange'};">${d.completed?'✓ Completed':'Pending'}</span></div>`; }).join('')}
-        </div>
-        <div class="card" style="margin-top: 15px;">
-          <h3>🎯 Recommendations</h3>
-          <ul style="margin-left: 20px;">${ai.recommendations.map(r => `<li style="margin: 8px 0;">${r}</li>`).join('')}</ul>
-        </div>
-      </div>
-    `;
-  };
-
-  // Export functions for single report
-  window.exportSingleReportToExcel = (id) => {
-    const report = evaluations.find(e => e.id === id);
-    if (!report) return;
-    const wb = XLSX.utils.book_new();
-    const data = [["ADARE GENERAL HOSPITAL - SBFR REPORT"], ["Evaluator:", report.evaluator], ["Date:", report.date], []];
-    data.push(["UNIT", "STAFF", "DRESS", "STOCK", "COMPLETED", "NOTES"]);
-    UNITS.forEach(u => { const d = report.data[u.id] || {}; data.push([u.name, d.staffAvailability || "-", d.dressCode || "-", d.stockOut || "-", d.completed ? "Yes" : "No", (d.notes || "").substring(0, 50)]); });
-    XLSX.writeFile(wb, `SBFR_Report_${report.evaluator}_${report.date}.xlsx`);
-    showToast("Excel exported!");
-  };
-  window.exportSingleReportToPDF = (id) => {
-    const report = evaluations.find(e => e.id === id);
-    if (!report) return;
-    exportBeautifulPDF(report.data, report.evaluator, report.date);
-  };
-  window.exportFilteredReportsToExcel = () => {
-    const filtered = getFilteredReports();
-    if (filtered.length === 0) { showToast("No reports to export"); return; }
-    const wb = XLSX.utils.book_new();
-    const data = [["ADARE GENERAL HOSPITAL - FILTERED REPORTS"], ["Generated:", new Date().toLocaleString()], []];
-    data.push(["Date", "Evaluator", "Completed Units", "Staff Rate", "Dress Rate", "Risk Level"]);
-    filtered.forEach(e => {
-      const ai = generateAIReport(e.data, e.evaluator, e.date);
-      data.push([e.date, e.evaluator, `${e.completed}/${UNITS.length}`, `${ai.staffRate}%`, `${ai.dressRate}%`, ai.riskLevel]);
-    });
-    XLSX.writeFile(wb, `SBFR_Filtered_Reports.xlsx`);
-    showToast(`${filtered.length} reports exported!`);
-  };
-  window.deleteEvaluation = deleteEvaluation;
-  window.viewReportDetails = viewReportDetails;
-  window.exportBeautifulPDF = exportBeautifulPDF;
 
   // ============================================================
-  // SCREENS
+  // AUDIT LOGS
   // ============================================================
-  const LoginScreen = () => `
-    <div style="padding: 2rem 1.5rem; min-height: 100vh; display: flex; flex-direction: column; justify-content: center;">
-      <div style="text-align: center; margin-bottom: 2rem;">
-        <div style="width: 90px; height: 90px; background: linear-gradient(135deg, #0a5c7e, #084a66); border-radius: 45px; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px;">
-          <i class="ti ti-building-hospital" style="font-size: 45px; color: white;"></i>
-        </div>
-        <h1 style="font-size: 26px; color: var(--primary);">Adare General Hospital</h1>
-        <p>Weekend SBFR Task Force System</p>
-        <p style="font-size: 11px; color: var(--success);">🏥 Saved Reports • Date Filter • Search</p>
-      </div>
-      <div class="card">
-        <label>Username</label>
-        <input type="text" id="loginUsername" style="margin-bottom: 16px;">
-        <label>Password</label>
-        <input type="password" id="loginPassword" style="margin-bottom: 24px;" onkeypress="if(event.key==='Enter') login(this.value,document.getElementById('loginUsername').value)">
-        <button class="btn btn-primary" style="width:100%; padding:14px;" onclick="login(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value)">Login →</button>
-        <p style="text-align:center; font-size:11px; margin-top:16px;">Demo: admin/admin123 | evaluator1/eval123</p>
-      </div>
-    </div>
-  `;
-
-  const AdminScreen = () => {
-    if (state.adminView === "dashboard") {
-      return `
-        <div style="padding: 1.5rem;">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 20px;"><div><h2>Admin Dashboard</h2><p>${currentUser?.name}</p></div><button class="btn btn-outline" onclick="logout()">Logout</button></div>
-          <div class="ai-insight"><i class="ti ti-robot"></i> <strong>AI System</strong><p>Total Reports: ${evaluations.length} | Users: ${users.length}</p></div>
-          <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px;">
-            <button class="btn btn-primary" onclick="setState({adminView:'users'})"><i class="ti ti-users"></i> Manage Users</button>
-            <button class="btn btn-success" onclick="setState({screen:'dashboard'})"><i class="ti ti-clipboard"></i> New Evaluation</button>
-            <button class="btn btn-info" onclick="setState({adminView:'reports'})"><i class="ti ti-file-text"></i> Saved Reports</button>
-          </div>
-          <div class="card"><h3>Recent Reports</h3>${evaluations.slice(0,5).map(e => `<div style="padding:8px 0; border-bottom:1px solid #eee;">${e.date} - ${e.evaluator} - ${e.completed}/${UNITS.length}</div>`).join('')||'<p>No reports yet</p>'}</div>
-        </div>
-      `;
-    }
-    if (state.adminView === "users") return `
-      <div style="padding:1.5rem;"><div style="display:flex; justify-content:space-between;"><button class="btn btn-outline" onclick="setState({adminView:'dashboard'})">← Back</button><h2>Users</h2><button class="btn btn-primary" onclick="setState({adminView:'createUser'})">+ New</button></div>
-      ${users.map(u => `<div class="card" style="margin:8px 0;"><div style="display:flex; justify-content:space-between;"><div><strong>${u.name}</strong><br>@${u.username} • ${u.role}</div><div><button class="btn btn-outline" onclick="setState({editUser:${JSON.stringify(u).replace(/"/g,'&quot;')}, adminView:'editUser'})">Edit</button><button class="btn btn-danger" onclick="deleteUser(${u.id})">Delete</button></div></div></div>`).join('')}</div>
-    `;
-    if (state.adminView === "createUser") return `
-      <div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><div class="card" style="margin-top:12px;"><label>Name</label><input id="newName"><label>Username</label><input id="newUsername"><label>Password</label><input id="newPassword" type="password"><label>Role</label><select id="newRole"><option>evaluator</option><option>admin</option></select><button class="btn btn-primary" style="width:100%; margin-top:16px;" onclick="createUser({name:document.getElementById('newName').value, username:document.getElementById('newUsername').value, password:document.getElementById('newPassword').value, role:document.getElementById('newRole').value})">Create</button></div></div>
-    `;
-    if (state.adminView === "editUser") return `
-      <div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({adminView:'users'})">← Back</button><div class="card" style="margin-top:12px;"><label>Name</label><input id="editName" value="${state.editUser?.name||''}"><label>Username</label><input id="editUsername" value="${state.editUser?.username||''}"><label>Password (blank=keep)</label><input id="editPassword" type="password"><label>Role</label><select id="editRole"><option ${state.editUser?.role==='evaluator'?'selected':''}>evaluator</option><option ${state.editUser?.role==='admin'?'selected':''}>admin</option></select><button class="btn btn-primary" style="width:100%; margin-top:16px;" onclick="updateUser(${state.editUser?.id}, {name:document.getElementById('editName').value, username:document.getElementById('editUsername').value, password:document.getElementById('editPassword').value||'${state.editUser?.password}', role:document.getElementById('editRole').value})">Update</button></div></div>
-    `;
-    if (state.adminView === "reports") return SavedReportsView();
-    if (state.adminView === "reportDetail") return ReportDetailView();
-    return '';
+  const renderAuditLogs = () => {
+    document.getElementById('pageTitle').innerText = 'Audit Logs';
+    document.getElementById('mainContent').innerHTML = `<div class="card"><table class="data-table"><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody>${auditLogs.slice(0, 100).map(l => `<tr><td>${new Date(l.timestamp).toLocaleString()}</td><td>${l.user}</td><td>${l.action}</td><td>${l.details}</td></tr>`).join('')}</tbody></table></div>`;
   };
 
-  const DashboardScreen = () => `
-    <div style="padding:1.5rem;"><div style="display:flex; justify-content:space-between;"><div><h2>Welcome, ${state.evaluator}</h2><p>${state.evalDate}</p></div><button class="btn btn-outline" onclick="logout()">Logout</button></div>
-    <div class="card" style="text-align:center; margin:16px 0;"><div style="font-size:48px; font-weight:700;">${getCompleted()}/${UNITS.length}</div><div class="progress-bar"><div class="progress-fill" style="width:${getPct()}%"></div></div></div>
-    <button class="btn btn-primary" style="width:100%; margin-bottom:10px;" onclick="setState({screen:'form', activeUnit:0})">Start Evaluation</button>
-    <div style="display:flex; gap:10px;"><button class="btn btn-excel" style="flex:1;" onclick="exportToExcel()">Excel</button><button class="btn btn-pdf" style="flex:1;" onclick="exportBeautifulPDF(state.data,state.evaluator,state.evalDate)">PDF</button></div>
-    <button class="btn btn-success" style="width:100%; margin:10px 0;" onclick="saveEvaluation()">Save Report</button>
-    ${currentUser?.role === 'admin' ? `<button class="btn btn-outline" style="width:100%;" onclick="setState({screen:'admin', adminView:'reports'})"><i class="ti ti-file-text"></i> View Saved Reports</button>` : ''}
-    </div>
-  `;
-
-  const FormScreen = () => `<div style="height:100vh; display:flex; flex-direction:column;"><div style="background:var(--primary); color:white; padding:12px;"><button onclick="setState({screen:'dashboard'})" style="background:none; border:none; color:white;">←</button> ${getCompleted()}/${UNITS.length} units</div><div style="display:flex; overflow-x:auto; background:white; padding:8px;">${UNITS.map((u,i)=>`<button onclick="setState({activeUnit:${i}})" style="padding:8px; border-radius:40px; background:${state.activeUnit===i?'#0a5c7e':'transparent'}; color:${state.activeUnit===i?'white':'#475569'};">${u.n}. ${u.name.substring(0,10)}</button>`).join('')}</div><div id="form-container" style="flex:1; overflow-y:auto; padding:16px;"><div class="card"><h3>${UNITS[state.activeUnit].name}</h3>${UNITS[state.activeUnit].fields.map(f=>renderField(f,UNITS[state.activeUnit].id)).join('')}<div style="display:flex; gap:12px; margin-top:16px;"><button class="btn btn-outline" style="flex:1;" onclick="if(state.activeUnit>0) setState({activeUnit:state.activeUnit-1})" ${state.activeUnit===0?'disabled':''}>← Previous</button><button class="btn btn-success" style="flex:1;" onclick="markComplete('${UNITS[state.activeUnit].id}')">✓ Complete & Next →</button></div></div></div></div>`;
-
-  const SummaryScreen = () => {
-    const report = generateAIReport(state.data, state.evaluator, state.evalDate);
-    return `<div style="padding:1.5rem;"><button class="btn btn-outline" onclick="setState({screen:'form'})">← Back</button><div class="ai-insight" style="margin:16px 0;"><h3>AI Report</h3><p>${report.narrative}</p></div><div class="card" style="text-align:center;"><div style="font-size:48px;">${getCompleted()}/${UNITS.length}</div></div><div style="display:flex; gap:10px; margin-top:16px;"><button class="btn btn-excel" onclick="exportToExcel()">Excel</button><button class="btn btn-pdf" onclick="exportBeautifulPDF(state.data,state.evaluator,state.evalDate)">PDF</button><button class="btn btn-success" onclick="saveEvaluation()">Save</button></div></div>`;
+  // ============================================================
+  // UNITS MANAGEMENT
+  // ============================================================
+  const renderUnits = () => {
+    document.getElementById('pageTitle').innerText = 'Manage Units';
+    document.getElementById('mainContent').innerHTML = `<div class="card"><button class="btn btn-primary" onclick="addUnit()"><i class="ti ti-plus"></i> Add Unit</button><table class="data-table" style="margin-top:16px;"><thead><tr><th>Name</th><th>Order</th><th>Actions</th></tr></thead><tbody>${units.map(u => `<tr><td><input type="text" id="unitName_${u.id}" value="${u.name}"></td><td><input type="number" id="unitOrder_${u.id}" value="${u.order}"></td><td><button class="btn btn-outline" onclick="updateUnit('${u.id}')">Save</button> <button class="btn btn-danger" onclick="deleteUnit('${u.id}')">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
   };
+  const addUnit = () => { const newId = 'u' + Date.now(); units.push({ id: newId, name: 'New Unit', order: units.length + 1 }); saveData(); renderUnits(); showNotification('Unit added'); };
+  const updateUnit = (id) => { const unit = units.find(u => u.id === id); if (unit) { unit.name = document.getElementById(`unitName_${id}`).value; unit.order = parseInt(document.getElementById(`unitOrder_${id}`).value); saveData(); showNotification('Unit updated'); renderUnits(); } };
+  const deleteUnit = (id) => { units = units.filter(u => u.id !== id); saveData(); renderUnits(); showNotification('Unit deleted'); };
 
-  const render = () => {
-    const root = document.getElementById("root");
-    if (!root) return;
-    if (state.screen === "login") root.innerHTML = LoginScreen();
-    else if (state.screen === "admin") root.innerHTML = AdminScreen();
-    else if (state.screen === "dashboard") root.innerHTML = DashboardScreen();
-    else if (state.screen === "form") { root.innerHTML = FormScreen(); setTimeout(() => renderFormOnly(), 50); }
-    else if (state.screen === "summary") root.innerHTML = SummaryScreen();
+  // ============================================================
+  // AUTHENTICATION & NAVIGATION
+  // ============================================================
+  const login = (username, password) => { const user = users.find(u => u.username === username && u.password === password); if (user) { currentUser = user; saveSession(); addAuditLog('login', 'User logged in'); showNotification(`Welcome ${user.name}`); renderApp(); return true; } showNotification('Invalid credentials', 'warning'); return false; };
+  const logout = () => { currentUser = null; localStorage.removeItem('current_session'); addAuditLog('logout', 'User logged out'); renderApp(); };
+  const renderLogin = () => { document.getElementById('mainContent').innerHTML = `<div style="max-width:400px; margin:100px auto;"><div class="card"><h2>Hospital Eval System</h2><label>Username</label><input id="loginUser"><label>Password</label><input id="loginPass" type="password"><button class="btn btn-primary" style="width:100%; margin-top:16px;" onclick="login(document.getElementById('loginUser').value, document.getElementById('loginPass').value)">Login</button><p style="margin-top:12px; font-size:11px;">Demo: admin/admin123 | supervisor/super123 | evaluator/eval123</p></div></div>`; };
+  const renderNav = () => {
+    const navItems = [{ icon: 'ti-dashboard', label: 'Dashboard', action: 'renderDashboard' }, { icon: 'ti-clipboard', label: 'New Evaluation', action: 'renderEvaluation' }, { icon: 'ti-list', label: 'All Evaluations', action: 'renderEvaluationsList' }, { icon: 'ti-file-report', label: 'Reports', action: 'renderReports' }];
+    if (currentUser?.role === ROLES.SUPER_ADMIN || currentUser?.role === ROLES.ADMIN) navItems.push({ icon: 'ti-users', label: 'User Management', action: 'renderUserManagement' }, { icon: 'ti-building', label: 'Units', action: 'renderUnits' }, { icon: 'ti-history', label: 'Audit Logs', action: 'renderAuditLogs' });
+    document.getElementById('navMenu').innerHTML = navItems.map(item => `<div class="nav-item" onclick="${item.action}()"><i class="ti ${item.icon}"></i><span>${item.label}</span></div>`).join('');
+    document.getElementById('userAvatar').innerText = currentUser?.name?.charAt(0) || 'U';
+    document.getElementById('userNameDisplay').innerText = currentUser?.name || '';
   };
-
-  window.setState = setState; window.setYesNo = setYesNo; window.updField = updField; window.markComplete = markComplete;
-  window.login = login; window.logout = logout; window.createUser = createUser; window.deleteUser = deleteUser; window.updateUser = updateUser;
-  window.exportToExcel = exportToExcel; window.saveEvaluation = saveEvaluation; window.exportBeautifulPDF = exportBeautifulPDF;
-  window.normalizeNumber = normalizeNumber; window.normalizeSelect = normalizeSelect; window.deleteEvaluation = deleteEvaluation;
-  window.viewReportDetails = viewReportDetails; window.exportSingleReportToExcel = exportSingleReportToExcel; window.exportSingleReportToPDF = exportSingleReportToPDF;
-
-  render();
+  const renderApp = () => { if (!currentUser) renderLogin(); else { renderNav(); renderDashboard(); } };
+  const toggleTheme = () => { document.body.classList.toggle('dark'); localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light'); };
+  const init = () => { loadData(); const savedTheme = localStorage.getItem('theme'); if (savedTheme === 'dark') document.body.classList.add('dark'); renderApp(); };
+  
+  window.renderDashboard = renderDashboard; window.renderEvaluation = renderEvaluation; window.renderEvaluationsList = renderEvaluationsList; window.renderReports = renderReports; window.renderUserManagement = renderUserManagement; window.renderUnits = renderUnits; window.renderAuditLogs = renderAuditLogs;
+  window.login = login; window.logout = logout; window.toggleTheme = toggleTheme; window.saveEvaluation = saveEvaluation; window.completeEvaluation = completeEvaluation; window.deleteEvaluation = deleteEvaluation;
+  window.showAddUserModal = showAddUserModal; window.closeModal = closeModal; window.createUser = createUser; window.deleteUser = deleteUser; window.editUser = editUser;
+  window.addUnit = addUnit; window.updateUnit = updateUnit; window.deleteUnit = deleteUnit; window.exportReport = exportReport;
+  init();
 </script>
 </body>
 </html>
